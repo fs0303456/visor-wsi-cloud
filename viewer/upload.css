@@ -1,0 +1,17 @@
+.intro-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.case-button>span:last-child{min-width:0}.case-button strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:175px}
+.upload-panel{background:light-dark(#fff,#171717);border:1px solid light-dark(#dfe5df,#323732);border-radius:10px;padding:22px;margin-bottom:22px}
+.upload-panel h2{font-family:Georgia,serif;font-weight:400;font-size:23px;color:light-dark(#365b47,#99c1aa);margin:0 0 8px}
+.upload-panel>p{font-size:12px;line-height:1.7;color:light-dark(#728174,#98a79a);margin:0 0 18px}
+.upload-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.upload-fields label{display:flex;flex-direction:column;gap:8px;font-size:12px;color:light-dark(#53655a,#a1b5a9);min-width:0}
+.upload-fields input{width:100%;min-width:0;padding:11px;border:1px solid light-dark(#dce3da,#323830);border-radius:6px;font:inherit;color:light-dark(#365b47,#99c1aa);background:light-dark(#fafbf8,#191a18)}
+.upload-fields input[type=file]{padding:8px;font-size:11px}
+.upload-fields input::file-selector-button{padding:6px 9px;border:0;border-radius:4px;color:light-dark(#13685f,#77c3b8);background:light-dark(#e5eeE6,#1d251e);margin-right:8px}
+.upload-panel .upload-buttons{display:flex;gap:9px;margin-top:16px;flex-wrap:wrap}
+#upload-status{font-size:12px;line-height:1.7;overflow-wrap:anywhere;color:light-dark(#365b47,#99c1aa);margin:14px 0 0}
+#upload-status.upload-error{color:light-dark(#965839,#dc9878)}
+#upload-progress-section{margin-top:18px}
+#upload-progress{width:100%;height:12px;accent-color:light-dark(#13685f,#77c3b8)}
+#upload-progress-text{font-size:11px;color:light-dark(#728174,#98a79a);display:block;margin-top:7px}
+@media(max-width:760px){.upload-fields{grid-template-columns:minmax(0,1fr)}.upload-panel{padding:16px}.intro-actions{max-width:125px}.upload-panel h2{font-size:21px}}

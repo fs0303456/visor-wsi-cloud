@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#2563a6" />
+  <title>Catálogo de láminas · Visor WSI</title>
+  <script>try{var t=localStorage.getItem('wsi-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="catalog-page">
+  <div class="app-shell">
+    <main>
+      <header class="app-header">
+        <a class="app-brand" href="/" aria-label="Visor WSI, inicio" title="Visor WSI"><span class="brand-icon">✳</span></a>
+        <h1>Catálogo de láminas</h1>
+        <span id="shared-badge" class="shared-badge" hidden>Carpeta compartida · solo lectura</span>
+        <label class="catalog-search header-search"><span class="visually-hidden">Buscar en todas las carpetas</span><input id="catalog-search" type="search" placeholder="Buscar en todas las carpetas" /></label>
+        <div class="header-actions">
+          <a id="portal-link" class="button button-secondary" href="/" hidden>Volver al portal</a>
+          <details id="new-menu" class="catalog-menu header-menu">
+            <summary class="button button-primary">+ Nuevo <span aria-hidden="true">▾</span></summary>
+            <div class="catalog-menu-items">
+              <button id="folder-create" class="catalog-menu-action" type="button" disabled>Nueva carpeta</button>
+              <button id="upload-here" class="catalog-menu-action" type="button" disabled>Subir láminas a esta carpeta</button>
+              <input id="upload-here-file" class="visually-hidden" type="file" accept=".svs" multiple tabindex="-1" aria-hidden="true" />
+              <a id="upload-toggle" class="catalog-menu-action" href="/upload" target="_blank" rel="noopener">Cargar nuevas láminas ↗</a>
+              <a id="open-local" class="catalog-menu-action" href="/viewer?local=1">Abrir archivo local</a>
+            </div>
+          </details>
+          <button id="manage-users" class="button button-secondary" type="button" hidden>Usuarios</button>
+          <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Cambiar modo de color">☾</button>
+          <button id="logout" class="button button-quiet" hidden>Cerrar sesión</button>
+        </div>
+      </header>
+
+      <section id="catalog-panel" class="catalog-panel" aria-labelledby="catalog-heading">
+        <div class="location-bar">
+          <button id="folder-up" class="icon-button" type="button" aria-label="Carpeta superior" title="Carpeta superior" disabled>↑</button>
+          <nav id="folder-breadcrumb" class="folder-breadcrumb" aria-label="Ruta de carpetas"></nav>
+          <span id="catalog-count" role="status"></span>
+          <div class="view-switch" role="group" aria-label="Vista de la carpeta">
+            <button id="catalog-view-list" type="button" aria-pressed="true" title="Vista de lista"><svg class="view-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/></svg><span class="visually-hidden">Lista</span></button>
+            <button id="catalog-view" type="button" aria-pressed="false" title="Vista de cuadrícula con miniaturas"><svg class="view-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span class="visually-hidden">Cuadrícula</span></button>
+          </div>
+          <button id="folder-open-all" class="button button-secondary" disabled>Abrir todas en el visor</button>
+          <details id="folder-menu" class="catalog-menu header-menu">
+            <summary class="icon-button" aria-label="Más acciones de la carpeta" title="Más acciones">⋯</summary>
+            <div class="catalog-menu-items">
+              <button id="folder-share" class="catalog-menu-action" type="button" hidden>Compartir carpeta…</button>
+              <button id="folder-rename" class="catalog-menu-action" type="button" hidden>Renombrar carpeta</button>
+              <button id="trash-open" class="catalog-menu-action" type="button" hidden>Papelera</button>
+              <a id="folder-independent" class="catalog-menu-action" hidden target="_blank" rel="noopener">Abrir carpeta sola ↗</a>
+            </div>
+          </details>
+        </div>
+        <!-- Texto para lectores de pantalla: la ruta de carpetas ya muestra la ubicación. -->
+        <div class="visually-hidden"><h2 id="catalog-heading">Láminas</h2><p id="catalog-description"></p><p id="catalog-drag-hint">Arrastra una lámina a una carpeta o a la ruta de carpetas para moverla. Usa Ctrl+clic, Mayús+clic o un recuadro desde un espacio vacío para seleccionar varias y moverlas juntas.</p></div>
+        <!-- El orden se elige en los encabezados de columna; este campo conserva el estado. -->
+        <select id="catalog-sort" hidden aria-hidden="true" tabindex="-1"><option value="name">Nombre A–Z</option><option value="name-desc">Nombre Z–A</option><option value="date">Más recientes</option><option value="date-asc">Más antiguos</option><option value="size">Mayor tamaño</option><option value="size-asc">Menor tamaño</option></select>
+        <div class="catalog-table" role="table" aria-label="Archivos y carpetas">
+          <div class="catalog-columns" role="row">
+            <div id="column-name" role="columnheader" aria-sort="ascending"><button type="button" data-sort="name">Nombre <span class="sort-direction" aria-hidden="true">↑</span></button></div>
+            <div id="column-date" role="columnheader" aria-sort="none"><button type="button" data-sort="date" title="Fecha de carga de la lámina o creación de la carpeta">Fecha <span class="sort-direction" aria-hidden="true"></span></button></div>
+            <div id="column-size" role="columnheader" aria-sort="none"><button type="button" data-sort="size">Tamaño <span class="sort-direction" aria-hidden="true"></span></button></div>
+            <div role="columnheader"><span class="visually-hidden">Acciones</span></div>
+          </div>
+          <div id="folder-list" class="folder-list" role="rowgroup" aria-label="Carpetas disponibles"></div>
+          <div id="case-list" class="case-list" role="rowgroup" aria-label="Láminas disponibles"></div>
+        </div>
+        <ul id="catalog-uploads" class="catalog-uploads" aria-label="Cargas en curso" hidden></ul>
+        <p id="catalog-empty" hidden>Esta carpeta está vacía.</p>
+        <p id="catalog-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <dialog id="catalog-dialog" aria-labelledby="catalog-dialog-title" aria-describedby="catalog-dialog-note"><form id="catalog-dialog-form"><h2 id="catalog-dialog-title">Nueva carpeta</h2><p id="catalog-dialog-note"></p><label id="catalog-name-label">Nombre<input id="catalog-name" maxlength="160" required /></label><label id="catalog-destination-label" hidden>Carpeta de destino<select id="catalog-destination"></select></label><p id="catalog-dialog-error" role="alert"></p><div class="catalog-dialog-buttons"><button id="catalog-dialog-cancel" type="button" class="button button-secondary">Cancelar</button><button id="catalog-dialog-save" type="submit" class="button button-primary">Guardar</button></div></form></dialog>
+
+      <dialog id="users-dialog" aria-labelledby="users-title">
+        <h2 id="users-title">Usuarios</h2>
+        <p>Ambos permisos dan acceso al catálogo completo, incluidas las etiquetas y fotografías.</p>
+        <section id="users-overview">
+          <div class="user-row"><strong id="admin-name"></strong><span>Administrador</span></div>
+          <div id="users-list"></div>
+          <div class="catalog-dialog-buttons">
+            <button id="users-close" type="button" class="button button-secondary">Cerrar</button>
+            <button id="user-new" type="button" class="button button-primary">Nuevo usuario</button>
+          </div>
+        </section>
+        <form id="user-form" hidden>
+          <label>Usuario<input id="user-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="64" pattern="[a-zA-Z0-9._\-]{3,64}" title="De 3 a 64 letras sin acentos, números, puntos o guiones" /></label>
+          <label>Permiso<select id="user-role">
+            <option value="reader">Solo lectura</option>
+            <option value="editor">Edición</option>
+          </select></label>
+          <p id="role-note"></p>
+          <label>Nueva contraseña o PIN<input id="user-password" type="password" autocomplete="new-password" minlength="6" maxlength="256" aria-describedby="password-note" /></label>
+          <label>Repetir contraseña o PIN<input id="user-repeat" type="password" autocomplete="new-password" minlength="6" maxlength="256" /></label>
+          <p id="password-note"></p>
+          <label id="user-state"><input id="user-enabled" type="checkbox" checked /> Permitir el acceso</label>
+          <div class="catalog-dialog-buttons">
+            <button id="user-remove" type="button" class="button button-quiet">Eliminar</button>
+            <button id="user-cancel" type="button" class="button button-secondary">Cancelar</button>
+            <button id="user-save" type="submit" class="button button-primary">Guardar</button>
+          </div>
+        </form>
+        <p id="users-error" role="alert"></p>
+        <p id="users-status" role="status"></p>
+      </dialog>
+      <dialog id="trash-dialog" aria-labelledby="trash-title">
+        <h2 id="trash-title">Papelera</h2>
+        <p id="trash-note"></p>
+        <div id="trash-list"></div>
+        <label id="trash-confirm" hidden>Escribe VACIAR para confirmar<input type="text" autocomplete="off" /></label>
+        <p id="trash-error" role="alert"></p>
+        <div class="catalog-dialog-buttons">
+          <button id="trash-close" class="button button-secondary" type="button">Cerrar</button>
+          <button id="trash-apply" class="button button-secondary" type="button" hidden></button>
+        </div>
+      </dialog>
+      <dialog id="share-dialog" aria-labelledby="share-title" aria-describedby="share-note">
+        <h2 id="share-title">Compartir carpeta</h2>
+        <p id="share-note">Quien tenga el enlace podrá ver y copiar el tejido de las láminas compatibles de esta carpeta y sus subcarpetas, incluidas las que agregues después. Se ocultan las etiquetas, las fotos y los nombres de las carpetas. Revisa que el tejido no muestre datos personales.</p>
+        <div id="share-off">
+          <label for="share-names"><input id="share-names" type="checkbox" checked aria-describedby="share-names-note" /> Mostrar nombres de las láminas</label>
+          <p id="share-names-note" class="share-state">Se verá el nombre completo del catálogo, por ejemplo «Ki-67». Desmarca esta opción si los nombres contienen datos personales.</p>
+          <button id="share-create" type="button" class="button button-primary">Generar enlace</button>
+        </div>
+        <div id="share-on" hidden>
+          <p class="share-state" id="share-names-state"></p>
+          <label for="share-link">Enlace para compartir</label>
+          <div class="share-row"><input id="share-link" readonly spellcheck="false" /><button id="share-copy" type="button" class="button button-primary">Copiar</button></div>
+          <button id="share-revoke" type="button" class="button button-secondary share-revoke">Revocar enlace</button>
+        </div>
+        <p id="share-status" role="status" aria-live="polite"></p>
+        <div class="catalog-dialog-buttons"><button id="share-close" type="button" class="button button-secondary">Cerrar</button></div>
+      </dialog>
+
+      <div id="error" class="error-panel" role="alert" hidden></div>
+      <footer class="page-footer"><span>Visor WSI <span id="app-version"></span></span></footer>
+    </main>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

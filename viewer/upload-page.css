@@ -1,0 +1,49 @@
+/* The shell, headings, buttons and panels inherit the current catalog theme. */
+.upload-header-actions{margin-left:auto}
+.catalog-page.upload-page main{max-width:932px}
+.upload-page .upload-card-panel{min-height:0;margin-bottom:0;padding-bottom:22px}
+.upload-page .upload-section-heading{margin-bottom:18px}
+.upload-section-heading h2{font-size:17px;font-weight:600;margin:0;color:light-dark(#2d3c50,#b1c3dc)}
+.upload-section-heading p{font-size:12px;line-height:1.6;color:light-dark(#7a8697,#93a0b1);margin:6px 0 0}
+.upload-section-heading>div{min-width:0}
+.upload-dropzone{display:flex;align-items:center;justify-content:center;flex-direction:column;border:1px dashed light-dark(#c5d3e5,#2f3b4b);border-radius:12px;min-height:230px;background:light-dark(#f7faff,#181a1e);padding:28px 16px;text-align:center;transition:background .15s,border-color .15s,box-shadow .15s}
+.upload-dropzone.dragging{background:light-dark(#e0edff,#182331);border-color:#4380c4;box-shadow:inset 0 0 0 1px #4380c4}
+.upload-drop-icon{width:40px;height:40px;color:var(--green);margin-bottom:10px}
+.upload-dropzone h3{font-size:15px;font-weight:550;margin:4px 0 8px;color:light-dark(#354152,#b2c0d5)}
+.upload-dropzone p{font-size:12px;color:light-dark(#7a8697,#93a0b1);margin:0 0 20px;line-height:1.6}
+.upload-root-note{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:11px;color:light-dark(#7b899c,#919fb2);margin:14px 0 26px;line-height:1.6}
+.upload-root-note>span{font-size:18px;color:light-dark(#8294ad,#889bb4)}
+.upload-root-note strong{font-weight:500;color:light-dark(#245d9f,#7ab4fd)}
+.upload-queue-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:18px;margin-bottom:14px}
+.upload-queue-heading h2{font-size:14px;font-weight:550;color:light-dark(#2d3c50,#b1c3dc);margin:0}
+.upload-queue-heading>span{font-size:11px;color:light-dark(#7b899c,#919fb2);text-align:right}
+.upload-empty{border:1px solid light-dark(#e6eaf0,#303439);border-radius:12px;padding:34px 16px;text-align:center;font-size:12px;color:light-dark(#8995a6,#8d99ab);line-height:1.6}
+.upload-queue{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:0}
+.upload-file{border:0;border-bottom:1px solid light-dark(#e6eaf0,#303439);padding:16px 12px;min-width:0;transition:background .15s}
+.upload-file:hover,.upload-file:focus-within{background:light-dark(#f5f8fd,#191b1f)}
+.upload-file-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.upload-file-name{font-size:14px;font-weight:550;line-height:1.5;color:light-dark(#354152,#b2c0d5);overflow-wrap:anywhere;margin:0 0 4px}
+.upload-file-size{font-size:11px;color:light-dark(#8c98a8,#8c98a8);font-variant-numeric:tabular-nums}
+.upload-file-actions{display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.upload-file-status{font-size:12px;line-height:1.6;color:light-dark(#6c788b,#99a6ba);margin:10px 0 0;overflow-wrap:anywhere}
+.upload-file progress{display:block;width:100%;height:5px;margin-top:12px;accent-color:var(--green);border:0;border-radius:4px;overflow:hidden}
+.upload-file progress::-webkit-progress-bar{background:light-dark(#e7eef8,#1c2129)}
+.upload-file progress::-webkit-progress-value{background:var(--green)}
+.upload-file[data-state=done] .upload-file-status{color:light-dark(#245d9f,#7ab4fd)}
+.upload-file[data-state=error] .upload-file-status,.upload-status.upload-error{color:light-dark(#a34232,#f58b78)}
+.upload-bottom-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.upload-status{font-size:12px;line-height:1.7;color:light-dark(#778396,#94a1b5);margin:14px 0 0}
+.upload-help-note{font-size:12px;line-height:1.8;color:light-dark(#78869a,#92a0b5);margin:12px 0 0}
+@media(max-width:760px){
+  .upload-page .upload-card-panel{padding-bottom:16px}
+  .upload-header-actions .button-secondary{font-size:0;padding:7px 10px}
+  .upload-header-actions .button-secondary::before{content:'←';font-size:14px}
+  .upload-dropzone{min-height:210px}
+  .upload-dropzone p{font-size:11px}
+  .upload-file-head{align-items:flex-start;flex-wrap:wrap}
+  .upload-file-actions{flex-shrink:1}
+  .upload-file-name{font-size:12px}
+  .upload-file-status{font-size:11px}
+  .upload-queue-heading{align-items:flex-start}
+  .upload-queue-heading h2{font-size:12px}
+}

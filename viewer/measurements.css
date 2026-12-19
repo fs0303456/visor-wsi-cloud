@@ -1,0 +1,29 @@
+#scale, #ruler-message, #ruler-distance {
+  position:absolute; z-index:3; border-radius:6px;
+  color:white; background:#081322dc; font:600 12px/1.4 "Segoe UI", sans-serif;
+  font-variant-numeric:tabular-nums; pointer-events:none;
+}
+#scale { left:12px; bottom:12px; text-align:center; padding:4px 8px 7px }
+#scale i { display:block; border:2px solid currentColor; border-top:0; height:6px; margin:1px auto 0 }
+#ruler-overlay { position:absolute; inset:0; pointer-events:none; z-index:2; filter:drop-shadow(0 1px 2px #000) }
+#ruler-overlay line { stroke:#13eaff; stroke-width:2 }
+#ruler-overlay circle { fill:#13eaff; stroke:#082c3b; stroke-width:1.5 }
+#ruler-distance { padding:4px 8px; transform:translate(-50%,calc(-100% - 8px)) }
+#ruler-message { display:flex; align-items:center; padding-left:10px; left:12px; bottom:60px; gap:6px; font-size:11px }
+#ruler-close { pointer-events:auto; width:36px; height:36px; color:#a1eeff; font-size:21px; background:none; border:0 }
+#wsi-viewer .measuring { cursor:crosshair }
+#calibration { margin:8px 0 0; font-size:11px }
+.measure-controls label { font-size:12px; display:flex; align-items:center; gap:6px }
+@media(max-width:760px) {
+  .slide-page .viewer-header { flex-wrap:wrap; padding:8px; gap:6px }
+  .slide-page .viewer-toolbar { order:1; flex:1; min-width:0 }
+  .slide-page .viewer-end-controls { order:2 }
+  .slide-page .stage-controls { order:3; flex-basis:100%; justify-content:space-between; gap:4px }
+  #scale { bottom:60px; left:6px }
+  #ruler-message { left:6px; bottom:106px; max-width:calc(100% - 165px) }
+  #ruler-close { flex-shrink:0 }
+}
+@media(max-width:360px) {
+  .slide-page .stage-controls button.control-text { padding:3px 5px }
+  .slide-page .stage-controls .zoom-readout,.slide-page .stage-controls #zoom-level { min-width:38px }
+}

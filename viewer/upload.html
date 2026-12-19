@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#13685f" />
+  <title>Cargar nuevas láminas · Visor WSI</title>
+  <script>try{var t=localStorage.getItem('wsi-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="catalog-page upload-page">
+  <div class="app-shell">
+    <main>
+      <header class="app-header">
+        <a class="app-brand" href="/" aria-label="Visor WSI, inicio" title="Visor WSI"><span class="brand-icon">✳</span></a>
+        <h1>Cargar nuevas láminas</h1>
+        <div class="header-actions upload-header-actions"><a class="button button-secondary" href="/">← Volver al catálogo</a><button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Cambiar modo de color">☾</button><button id="logout" class="button button-quiet" hidden>Cerrar sesión</button></div>
+      </header>
+      <div class="upload-layout">
+        <section id="upload-panel" class="catalog-panel upload-card-panel" aria-labelledby="upload-heading">
+          <div class="upload-section-heading"><div><h2 id="upload-heading">Selecciona las láminas</h2><p id="upload-limit">Archivos .svs · Comprobando disponibilidad…</p></div></div>
+          <div id="upload-dropzone" class="upload-dropzone" aria-labelledby="drop-title">
+            <svg class="upload-drop-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 31V9m-8 8 8-8 8 8M10 30v8a3 3 0 0 0 3 3h22a3 3 0 0 0 3-3v-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <h3 id="drop-title">Arrastra tus láminas aquí</h3><p>o selecciona uno o varios archivos de tu equipo</p>
+            <button id="upload-choose" class="button button-primary" type="button" disabled>Elegir archivos</button>
+            <input id="cloud-file" class="visually-hidden" aria-label="Archivos SVS" type="file" accept=".svs" multiple disabled />
+          </div>
+          <p class="upload-root-note"><span aria-hidden="true">▱</span> Destino: <strong>Directorio principal · Láminas</strong></p>
+          <div class="upload-queue-heading"><h2>Archivos seleccionados</h2><span id="upload-count">Aún no hay archivos</span></div>
+          <div id="upload-empty" class="upload-empty">Selecciona al menos una lámina para comenzar.</div>
+          <ul id="upload-queue" class="upload-queue" aria-label="Cola de cargas"></ul>
+          <div class="upload-bottom-actions"><button id="upload-retry" class="button button-primary" disabled>Reintentar pendientes</button><button id="upload-clear" class="button button-secondary" hidden>Limpiar completadas</button></div>
+          <p id="upload-status" class="upload-status" role="status" aria-live="polite">Comprobando disponibilidad de la carga…</p>
+          <p class="upload-help-note">Mantén esta ventana abierta durante la carga. Si se interrumpe, elige los mismos archivos para reanudarla.</p>
+        </section>
+      </div>
+      <footer class="page-footer"><span>Visor WSI <span id="app-version"></span></span></footer>
+    </main>
+  </div>
+  <script type="module" src="/upload-page.js"></script>
+</body>
+</html>

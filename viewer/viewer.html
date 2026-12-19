@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#080d19" /><title>Visor de láminas · Visor WSI</title></head>
+<body class="slide-page"><div class="app-shell"><main>
+      <section class="viewer-card" id="viewer-panel" aria-label="Visor de láminas">
+        <header class="viewer-header">
+          <div class="viewer-toolbar"><a id="viewer-back-catalog" class="button button-secondary" href="/" aria-label="Volver a la carpeta" title="Volver a la carpeta">←</a><div class="slide-heading"><div><h2 id="slide-title">Visor de láminas</h2><span id="slide-description" class="visually-hidden">Selecciona una lámina</span></div></div></div>
+          <div class="stage-controls" role="group" aria-label="Herramientas de navegación">
+            <div class="control-group"><button id="zoom-out" aria-label="Alejar" title="Alejar (÷1,35)" disabled>−</button><span class="zoom-readout" title="Zoom digital"><span id="zoom-level">—</span></span><button id="zoom-in" aria-label="Acercar" title="Acercar (×1,35)" disabled>+</button><button id="home" class="control-text" aria-label="Ajustar lámina completa" title="Ajustar lámina completa (0)" disabled>Ajustar</button></div>
+            <div class="magnification-controls control-group" role="group" aria-label="Aumentos predefinidos" title="Aumento equivalente (teclas 1–5)"><button id="magnification-2" class="button button-secondary" aria-pressed="false" disabled>2×</button><button id="magnification-5" class="button button-secondary" aria-pressed="false" disabled>5×</button><button id="magnification-10" class="button button-secondary" aria-pressed="false" disabled>10×</button><button id="magnification-20" class="button button-secondary" aria-pressed="false" disabled>20×</button><button id="magnification-40" class="button button-secondary" aria-pressed="false" disabled>40×</button></div>
+            <button id="photo" class="control-text" title="Fotografiar el campo central 4:3 (P o Ctrl+Espacio)" disabled>Foto</button>
+            <button id="ruler" class="control-text" aria-pressed="false" aria-keyshortcuts="M" aria-describedby="calibration" disabled>Regla</button>
+          </div>
+          <div class="viewer-end-controls"><button id="fullscreen" aria-label="Pantalla completa" aria-pressed="false" title="Pantalla completa (F)" disabled>⛶</button><button id="tools-toggle" aria-label="Más herramientas" title="Orientación, color, vista e información" aria-expanded="false" aria-controls="viewer-tools">⋯</button></div>
+        </header>
+        <div class="viewer-stage" id="drop-zone">
+          <section id="local-picker" class="local-picker" hidden><label for="local-file">Abrir archivos<input type="file" id="local-file" accept=".svs,.tif,.tiff" multiple /></label><label for="local-folder">Abrir carpeta<input type="file" id="local-folder" accept=".svs,.tif,.tiff" webkitdirectory multiple /></label><span>SVS / TIFF · se leen en este equipo, sin subirlos.</span></section>
+          <section id="viewer-queue" class="viewer-queue" aria-label="Láminas de la carpeta en el visor" hidden><span id="viewer-queue-label" class="visually-hidden"></span><div id="viewer-queue-controls" hidden><button id="viewer-previous" class="button button-secondary" aria-label="Anterior" title="Lámina anterior (Alt + ←)">‹</button><label class="queue-selection"><span class="visually-hidden">Lámina de la carpeta</span><span id="viewer-queue-count" aria-hidden="true">1 / 1</span><select id="viewer-slide-select"></select></label><button id="viewer-next" class="button button-secondary" aria-label="Siguiente" title="Lámina siguiente (Alt + →)">›</button></div></section>
+          <div id="wsi-viewer" aria-label="Imagen ampliable" tabindex="0"></div>
+          <div id="scale" hidden><span></span><i></i></div>
+          <svg id="ruler-overlay" width="100%" height="100%" hidden aria-hidden="true">
+            <line /><circle r="4"/><circle r="4"/>
+          </svg>
+          <span id="ruler-distance" hidden></span>
+          <div id="ruler-message" hidden><output></output><button id="ruler-close" aria-label="Cerrar regla" title="Cerrar regla (Esc)">×</button></div>
+          <figure id="slide-label" class="slide-label" hidden><canvas id="slide-label-image" role="img" aria-label="Etiqueta de la lámina"></canvas></figure>
+          <div id="photo-crosshair" class="photo-crosshair" aria-hidden="true"></div>
+          <div id="map-shell" class="map-shell"><span>Mapa de orientación</span><div id="slide-map" aria-label="Mapa de orientación: pulsa o arrastra para recorrer la lámina"></div></div>
+          <div id="empty-state" class="empty-state"><h3>Visor de láminas</h3><p>Selecciona un archivo local o espera la carga de la lámina solicitada.</p><span class="empty-note">Lectura por regiones</span></div>
+          <div id="loading" class="loading" hidden><span class="spinner"></span><span id="loading-text">Preparando lámina…</span></div>
+          <div class="stage-label" id="stage-label" hidden>IMAGEN SINTÉTICA · SIN TEJIDO REAL</div>
+        </div>
+        <div id="viewer-tools" class="viewer-tools" hidden>
+          <fieldset class="rotation-controls"><legend>Orientación</legend>
+            <div class="extra-controls"><button id="rotate-left" class="button button-secondary" aria-label="Girar 90 grados a la izquierda" title="Girar −90°" disabled>↶ 90°</button><span id="rotation-level" class="rotation-level" aria-label="Orientación">0°</span><button id="rotate-right" class="button button-secondary" aria-label="Girar 90 grados a la derecha" title="Girar +90°" disabled>90° ↷</button><button id="reset-rotation" class="button button-secondary" disabled>Restablecer</button></div>
+            <div class="rotation-angle"><label for="rotation-slider">Ángulo</label><input id="rotation-slider" type="range" min="0" max="359" step="1" value="0" aria-valuetext="0 grados" disabled /><label class="visually-hidden" for="rotation-input">Ángulo exacto en grados</label><input id="rotation-input" type="number" min="0" max="359" step="1" value="0" inputmode="numeric" aria-describedby="rotation-hint" disabled /><span aria-hidden="true">°</span></div>
+            <div class="extra-controls"><button id="rotate-fine-left" class="button button-secondary" title="Girar −15° (Mayús+R o Re Pág)" disabled>−15°</button><button id="rotate-fine-right" class="button button-secondary" title="Girar +15° (R o Av Pág)" disabled>+15°</button><span id="rotation-hint" class="visually-hidden">De 0° a 359°, en pasos de 1°</span></div>
+          </fieldset>
+          <fieldset class="color-controls"><legend>Color</legend><label for="color-brightness">Brillo <input id="color-brightness" type="range" min="50" max="150" value="100" disabled /><output id="brightness-value" for="color-brightness">100 %</output></label><label for="color-contrast">Contraste <input id="color-contrast" type="range" min="50" max="150" value="100" disabled /><output id="contrast-value" for="color-contrast">100 %</output></label><label for="color-saturation">Saturación <input id="color-saturation" type="range" min="0" max="200" value="100" disabled /><output id="saturation-value" for="color-saturation">100 %</output></label><div class="extra-controls"><button id="reset-colors" class="button button-secondary" disabled>Restablecer color</button><button id="crosshair-toggle" class="button button-secondary" aria-pressed="true">Retícula central</button></div></fieldset>
+          <fieldset class="view-controls"><legend>Vista</legend><div class="extra-controls"><button id="save-view" class="button button-secondary" title="Guarda un punto de retorno durante esta sesión" disabled>Guardar vista</button><button id="return-view" class="button button-secondary" disabled>Volver a vista</button><button id="map-toggle" class="button button-secondary" aria-pressed="true" disabled>Mapa</button></div></fieldset>
+          <fieldset class="measure-controls"><legend>Escala y regla</legend>
+            <div class="extra-controls"><button id="scale-toggle" class="button button-secondary" aria-pressed="true" disabled>Barra de escala</button>
+            <label><input type="checkbox" id="photo-scale" disabled /> Incluir escala en fotos</label></div>
+            <p id="calibration">Abre una lámina con calibración MPP.</p>
+          </fieldset>
+          <fieldset class="slide-controls"><legend>Lámina</legend>
+            <div class="slide-information" role="group" aria-label="Información de la lámina"><span id="source-badge" class="source-badge">Solo lectura</span><span id="view-mode">Sin lámina</span><span id="magnification-view">Vista equivalente: —</span><span id="scan-reference">Referencia de escaneo: —</span></div>
+            <div class="extra-controls"><button id="open" class="button button-secondary" aria-label="Abrir lámina" title="Volver a abrir la lámina">↻ Volver a abrir</button><button id="logout" class="button button-secondary" hidden>Cerrar sesión</button></div>
+          </fieldset>
+          <section id="photos-section" class="photos-section" hidden><div class="section-title"><h2>Fotografías complementarias</h2></div><div id="photos" class="photos"></div></section>
+          <details id="developer-tools" class="session-details"><summary>Desarrollador</summary>
+            <section class="metrics-section" aria-label="Rendimiento de la sesión"><div class="section-title"><span id="session-type">Sin sesión activa</span></div><div class="metrics-grid">
+              <article class="metric"><div><span>Primer dibujo</span></div><strong id="first-render">—</strong><small id="visible-field"></small></article>
+              <article class="metric"><div><span>Datos recibidos</span></div><strong id="bytes">—</strong></article>
+              <article class="metric"><div><span>Solicitudes</span></div><strong id="requests">—</strong><small id="range-detail">Lecturas parciales HTTP Range</small></article>
+              <article class="metric"><div><span>Errores</span></div><strong id="errors">—</strong><small id="ttfb">TTFB: consultar captura de red</small></article>
+            </div></section>
+            <p id="metric-note" class="metric-note"></p>
+            <button id="export" class="button button-secondary" aria-label="Exportar sesión" title="Exportar las métricas de la sesión (CSV)" disabled>↓ Exportar sesión (CSV)</button>
+          </details>
+          <details id="viewer-help"><summary>Atajos y ayuda</summary>
+            <ul class="shortcut-list">
+              <li><kbd>Rueda</kbd> zoom bajo el puntero · <kbd>Doble clic</kbd> ampliar ×2 · <kbd>Arrastrar</kbd> mover</li>
+              <li><kbd>+</kbd> <kbd>−</kbd> zoom · <kbd>0</kbd> ajustar · <kbd>F</kbd> pantalla completa · <kbd>Esc</kbd> salir</li>
+              <li><kbd>1</kbd>–<kbd>5</kbd> aumentos 2×–40× · <kbd>P</kbd> o <kbd>Ctrl+Espacio</kbd> foto 4:3</li>
+              <li><kbd>Flechas</kbd> recorrer (con <kbd>Ctrl</kbd> pasos cortos, con <kbd>Mayús</kbd> largos)</li>
+              <li><kbd>R</kbd> / <kbd>Mayús+R</kbd> girar ±15° · <kbd>Re Pág</kbd> / <kbd>Av Pág</kbd> girar (con <kbd>Mayús</kbd>, 1°)</li>
+              <li><kbd>Alt+←</kbd> / <kbd>Alt+→</kbd> lámina anterior o siguiente</li>
+              <li><kbd>M</kbd> regla · toca dos puntos de la lámina · <kbd>Esc</kbd> borrar y cerrar</li>
+            </ul>
+            <p>El zoom digital (100 % = un píxel de imagen por píxel de pantalla) no es un aumento óptico. Los aumentos 2×–40× son equivalentes: usan el aumento declarado por el escáner o, si falta, uno estimado (10 / MPP o 40×). La foto descarga un JPEG de hasta 1 MB del campo central, con zoom, giro y color actuales. La última vista de cada lámina se recupera al volver a abrirla.</p>
+          </details>
+        </div>
+        <span id="viewer-status" class="visually-hidden" role="status" aria-live="polite">Listo para abrir</span>
+        <p id="view-notice" class="view-notice" role="status" hidden></p>
+      </section>
+      <div id="error" class="error-panel" role="alert" hidden></div>
+</main></div><script type="module" src="/slide-app.js"></script></body></html>

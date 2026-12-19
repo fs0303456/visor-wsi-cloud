@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#16685e" />
+  <title>Acceso privado · Visor WSI</title>
+  <script>try{var t=localStorage.getItem('wsi-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+  <style>
+    :root{color-scheme:light dark}
+    :root[data-theme=light]{color-scheme:light}
+    :root[data-theme=dark]{color-scheme:dark}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:56px 16px;background:light-dark(#f5f7f5,#131614);color:light-dark(#233a33,#dae5df);font:14px "Segoe UI",Arial,sans-serif}
+    .card{width:min(100%,376px);padding:clamp(22px,6vw,36px);border:1px solid light-dark(#dfe6e2,#333b36);border-radius:16px;background:light-dark(#fff,#1b201d)}
+    h1{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:400;letter-spacing:-.6px;margin:0 0 28px}
+    .mark{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#16685e;color:white;font-size:26px}
+    label{display:block;margin:18px 0 7px;font-weight:500}
+    input,button{font:inherit;border-radius:8px;width:100%;padding:12px}
+    input{font-size:16px;border:1px solid light-dark(#cbd8d1,#46514b);color:inherit;background:light-dark(#fff,#131614)}
+    input:focus,button:focus-visible{outline:2px solid light-dark(#247a6c,#71bdab);outline-offset:2px}
+    button{margin-top:24px;border:0;background:#16685e;color:#fff;font-weight:600;cursor:pointer}
+    button:hover{background:#10584f}
+    button:disabled{opacity:.65;cursor:wait}
+    .error{color:light-dark(#a14934,#ffa08a);font-size:13px;margin:15px 0 0;line-height:1.5}
+    .error:empty{display:none}
+    .theme-toggle{position:absolute;top:12px;right:12px;width:40px;height:40px;margin:0;padding:0;border-radius:50%;background:transparent;color:inherit;font-size:18px}
+    .theme-toggle:hover{background:light-dark(#e6ede9,#262e28)}
+  </style>
+</head>
+<body>
+  <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Cambiar modo de color">☾</button>
+  <main class="card">
+    <h1><span class="mark" aria-hidden="true">✳</span><span><strong>Visor</strong> WSI</span></h1>
+    <p id="shared-invalid" class="error" role="alert"></p>
+    <form id="login-form">
+      <label for="username">Usuario</label>
+      <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" required autofocus aria-describedby="login-error" />
+      <label for="password">Contraseña</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required aria-describedby="login-error" />
+      <button id="submit" type="submit">Entrar</button>
+      <div id="login-error" class="error" role="alert" aria-live="polite"></div>
+    </form>
+  </main>
+  <script>
+    // Un enlace compartido revocado o inválido termina aquí: explicarlo en vez de pedir solo la contraseña.
+    (() => {
+      const query = new URLSearchParams(location.search);
+      if (query.get('shared') !== 'invalid' && !/[?&]key=/.test(query.get('next') || '')) return;
+      document.getElementById('shared-invalid').textContent = 'Este enlace ya no está disponible. Pide uno nuevo o inicia sesión.';
+    })();
+    // Modo claro u oscuro: igual que en viewer/theme.js (esta página no pasa por Vite).
+    (() => {
+      const key = 'wsi-theme', root = document.documentElement, toggle = document.getElementById('theme-toggle');
+      const system = matchMedia('(prefers-color-scheme: dark)');
+      const stored = () => { try { const v = localStorage.getItem(key); return v === 'light' || v === 'dark' ? v : null; } catch { return null; } };
+      const current = () => stored() ?? (system.matches ? 'dark' : 'light');
+      const paint = () => {
+        const choice = stored(); if (choice) root.dataset.theme = choice; else delete root.dataset.theme;
+        const dark = current() === 'dark', label = dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+        toggle.textContent = dark ? '☀' : '☾'; toggle.setAttribute('aria-label', label);
+        toggle.title = label + (choice ? '' : ' · ahora sigue el modo del equipo');
+      };
+      toggle.addEventListener('click', () => {
+        const next = current() === 'dark' ? 'light' : 'dark';
+        try { next === (system.matches ? 'dark' : 'light') ? localStorage.removeItem(key) : localStorage.setItem(key, next); } catch {}
+        paint();
+      });
+      system.addEventListener('change', paint); paint();
+    })();
+    document.getElementById('login-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = document.getElementById('submit'), error = document.getElementById('login-error');
+      button.disabled = true; button.textContent = 'Comprobando acceso…'; error.textContent = '';
+      try {
+        const response = await fetch('/auth/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: document.getElementById('username').value, password: document.getElementById('password').value }) });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'No se pudo iniciar la sesión.');
+        const requested = new URLSearchParams(location.search).get('next') || (location.pathname === '/' ? location.pathname + location.search : '/');
+        const destination = new URL(requested, location.origin);
+        const allowed = requested.startsWith('/') && !/[\\\x00-\x1f\x7f]/.test(requested) && destination.origin === location.origin &&
+          (destination.pathname === '/' || destination.pathname === '/upload' || destination.pathname === '/upload.html' || destination.pathname === '/viewer' || destination.pathname === '/viewer.html' || /^\/folders\/[a-f0-9-]{36}\/?$/.test(destination.pathname));
+        location.replace(allowed ? destination.pathname + destination.search : '/');
+      } catch (issue) { error.textContent = issue.message || 'Revisa tu conexión e inténtalo otra vez.'; }
+      finally { button.disabled = false; button.textContent = 'Entrar'; }
+    });
+  </script>
+</body>
+</html>
