@@ -29,7 +29,7 @@ export function parseRange(header, size) {
 
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 
-export function createHandler({ cases = [], config, signObject, uploads, catalog, users, distDir, devMiddleware, demoBuffer }) {
+export function createHandler({ cases = [], config, signObject, uploads, catalog, users, thumbnails, distDir, devMiddleware, demoBuffer }) {
   let demo = demoBuffer;
   const cloudReady = Boolean(config.project && config.bucket && config.signer);
   async function currentCases() {
@@ -113,6 +113,25 @@ export function createHandler({ cases = [], config, signObject, uploads, catalog
           await users.change(req.method, await readJson(req));
           return json(res, req.method === 'POST' ? 201 : 200, { ok: true });
         }
+        const thumb = /^\/api\/cases\/([A-Za-z0-9_-]+)\/thumbnail$/.exec(path);
+        if (thumb) {
+          const create = req.method === 'POST';
+          if (req.method !== 'GET' && !create) return json(res, 405, {});
+          if (create && (!req.authenticated || !['admin','editor'].includes(req.role) || req.share || !req.headers.origin)) {
+            return json(res, 403, {});
+          }
+          if (!thumbnails || !catalog) return json(res, 404, {});
+          const item = req.share
+            ? (await getSnapshot(req.share, true)).sources.get(thumb[1])
+            : (await catalog.snapshot(await currentCases())).cases.find(c => c.id === thumb[1]);
+          if (!item) return json(res, 404, {});
+          if (create) return json(res, 200, { available: await thumbnails.ensure(item) });
+          const jpeg = await thumbnails.read(item);
+          if (!jpeg) { res.writeHead(204, { 'Cache-Control': 'no-store' }); return res.end(); }
+          res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store',
+            'Content-Length': jpeg.length, 'Cross-Origin-Resource-Policy': 'same-origin' });
+          return res.end(jpeg);
+        }
         const readOnly = req.role === 'reader';
         if (readOnly && !(path === '/api/cases' && req.method === 'GET') &&
             !(req.method === 'POST' && /^\/api\/cases\/[A-Za-z0-9_-]+\/access$/.test(path))) {
@@ -166,6 +185,7 @@ export function createHandler({ cases = [], config, signObject, uploads, catalog
           return json(res, 200, { cases: [demoCase, ...snapshot.cases.map(publicCase)],
             folders: readOnly || editor ? snapshot.folders.map(visibleFolder) : snapshot.folders,
             catalogEnabled: Boolean(catalog && !readOnly), sharingEnabled: Boolean(catalog && req.authenticated && !readOnly && !editor),
+            canPrepareThumbnails: Boolean(thumbnails && req.authenticated && req.role === 'admin'),
             cloudConfigured: cloudReady, readOnly, uploadsEnabled: Boolean(uploads && !readOnly), maxUploadBytes,
             trash: readOnly ? undefined : editor && snapshot.trash ? { ...snapshot.trash, canEmpty: false, emptyReason: undefined } : snapshot.trash });
         }
@@ -218,6 +238,7 @@ export function createHandler({ cases = [], config, signObject, uploads, catalog
             const item = await uploads.complete(id);
             const current = catalog ? (await catalog.snapshot([item])).cases[0] : item;
             if (!current) return json(res, 404, { error: 'El archivo no está disponible.' });
+            await thumbnails?.ensure(current);
             return json(res, 200, { case: publicCase(current) });
           }
           return json(res, 405, { error: 'Método no admitido.' });
@@ -240,6 +261,7 @@ export function createHandler({ cases = [], config, signObject, uploads, catalog
           if (!current) return json(res, 404, { error: 'La lámina no está disponible.' });
           const photo = await uploads.addPhoto(current, { bytes: Buffer.concat(chunks), title: url.searchParams.get('title'),
             folderIds: current.folderIds ?? [current.folderId ?? null] });
+          await thumbnails?.ensure(photo, Buffer.concat(chunks));
           return json(res, 201, { case: publicCase(photo) });
         }
         const access = /^\/api\/cases\/([A-Za-z0-9_-]+)\/access$/.exec(path);

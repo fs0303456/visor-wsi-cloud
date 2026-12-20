@@ -1,4 +1,4 @@
-# Visor WSI · 0.6.4
+# Visor WSI · 0.6.5
 
 Explora láminas digitales SVS en el navegador con zoom, rotación, escala y regla micrométrica cuando hay calibración. Organiza las láminas y las fotografías en carpetas y comparte una carpeta mediante un enlace revocable.
 
@@ -38,6 +38,12 @@ Usa la misma cuenta de Cloud Shell y un clon del mismo repositorio. Conserva una
 | Desinstalar tras revisar el plan y confirmar | `npm run desinstalar` |
 
 **La desinstalación elimina los datos de la instalación**, incluidas las láminas y las cuentas. El proyecto y los recursos compartidos de compilación se conservan.
+
+## Almacenamiento y miniaturas
+
+La vista de tarjetas solo consulta miniaturas privadas. Para preparar archivos antiguos, abre **Más acciones de la carpeta → Preparar miniaturas** con la cuenta inicial. Hazlo antes de activar Autoclass si quieres evitar que esos originales vuelvan a Standard.
+
+Autoclass es opcional y afecta a todo el bucket. En Cloud Shell, consulta el estado con `npm run autoclass` y simula el cambio con `npm run autoclass -- --modo archive --plan`. Consulta [opciones, costes y servidores sin perfil](docs/ALMACENAMIENTO.md) antes de confirmar.
 
 ## Probar en tu equipo
 

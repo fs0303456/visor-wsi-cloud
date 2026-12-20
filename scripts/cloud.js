@@ -7,13 +7,14 @@ import { createInterface } from 'node:readline/promises';
 import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { deployment, resources } from './cloud/resources.js';
+import { autoclass } from './cloud/autoclass.js';
 import { uninstall } from './cloud/uninstall.js';
 import { sourceRepo } from './cloud/source.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { values, positionals:[action, ...extra] } = parseArgs({ allowPositionals:true, options:{
   perfil:{ type:'string', default:'visor' }, proyecto:{type:'string'}, region:{type:'string'},
-  servicio:{type:'string'}, usuario:{type:'string'}, plan:{type:'boolean'}
+  modo:{type:'string'}, bucket:{type:'string'}, servicio:{type:'string'}, usuario:{type:'string'}, plan:{type:'boolean'}
 }});
 const dir = join(homedir(),'.config','visor-wsi');
 const input = createInterface({ input:process.stdin, output:process.stdout });
@@ -29,10 +30,33 @@ function gcloud(args, data) {
 }
 
 async function main() {
-  if (extra.length || !['install','update','uninstall'].includes(action) || !/^[a-z0-9-]{1,40}$/.test(values.perfil)) throw new Error('Indica una operación y un perfil válido.');
+  if (extra.length || !['install','update','uninstall','autoclass'].includes(action) || !/^[a-z0-9-]{1,40}$/.test(values.perfil)) throw new Error('Indica una operación y un perfil válido.');
+  if (action !== 'autoclass' && (values.modo !== undefined || values.bucket !== undefined)) throw new Error('Opciones exclusivas de Autoclass.');
   const path = join(dir, values.perfil + '.json');
   const original = existsSync(path) ? readFileSync(path,'utf8') : null;
   const saved = original === null ? null : JSON.parse(original);
+  if (action === 'autoclass') {
+    const explicit = [values.proyecto, values.region, values.servicio, values.bucket];
+    let target;
+    if (explicit.every(Boolean)) {
+      target = { project: values.proyecto, region: values.region, service: values.servicio, bucket: values.bucket };
+    } else {
+      if (explicit.some(v => v !== undefined) || !saved?.installed) throw new Error('Indica un perfil instalado o los cuatro argumentos --proyecto, --region, --servicio y --bucket.');
+      if (saved.origin !== sourceRepo(root).origin()) throw new Error('Abre el repositorio de origen del perfil.');
+      target = resources(saved);
+    }
+    const cloud = args => gcloud([...args, '--project=' + target.project, '--quiet']);
+    return autoclass(target, {
+      mode: values.modo, plan: values.plan, cloud,
+      json: args => JSON.parse(cloud([...args,'--format=json'])),
+      account() {
+        const user = gcloud(['auth','list','--filter=status:ACTIVE','--format=value(account)']);
+        if (!user) throw new Error('Autoriza Google Cloud Shell.');
+        return user;
+      },
+      confirm: phrase => input.question('Confirma escribiendo «' + phrase + '»: ')
+    });
+  }
   if (action !== 'install' && !saved) throw new Error('Falta el perfil. Recupera su archivo en ' + path);
   if (saved && ((values.proyecto && values.proyecto !== saved.project) || (values.region && values.region !== saved.region) ||
       (values.servicio && values.servicio !== saved.service) || (values.usuario && values.usuario !== saved.username))) {
@@ -115,6 +139,7 @@ async function main() {
   });
   const url = install ? await deploy.install(source,version,profile.username) : await deploy.update(source,version);
   if (install) writeFileSync(path,JSON.stringify({ ...profile, installed:true },null,2),{ mode:0o600 });
+  if (install) console.log('Autoclass opcional · npm run autoclass -- --perfil ' + values.perfil + ' --modo archive --plan');
   console.log('Visor: ' + url + '\nUsuario: ' + profile.username + '\nConserva una copia del perfil ' + path);
 }
 

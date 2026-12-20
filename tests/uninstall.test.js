@@ -228,3 +228,11 @@ test('La CLI exige el perfil local antes de contactar con Google Cloud', t=>{
     env:{...process.env,HOME:home,USERPROFILE:home},stdio:'pipe'
   }),error=>error.stderr.toString().includes('Falta el perfil'));
 });
+
+test('El inventario admite únicamente miniaturas propias con identificador completo', async () => {
+  const {state,run} = fixture();
+  state.files.push({...state.files[0], name:'metadata/portal/thumbnails/'+'b'.repeat(64)+'.jpg'});
+  await run({plan:true});
+  state.files.at(-1).name='metadata/portal/thumbnails/otro.jpg';
+  await assert.rejects(run({plan:true}), /sin identificar/);
+});

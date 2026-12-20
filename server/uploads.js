@@ -1,3 +1,4 @@
+import { thumbnailPath } from './thumbnails.js';
 import { randomUUID } from 'node:crypto';
 import { Storage } from '@google-cloud/storage';
 import { validateCatalog } from './catalog.js';
@@ -33,9 +34,21 @@ export function isTiff(bytes) {
 export function createGcsObjects(config, storage = new Storage({ projectId: config.project })) {
   const bucket = storage.bucket(config.bucket);
   return {
+    async hasThumbnail(path) {
+      return (await bucket.file(path).exists())[0];
+    },
+    async readThumbnail(path) {
+      try { return (await bucket.file(path).download())[0]; }
+      catch (error) { if (error.code === 404) return null; throw error; }
+    },
+    async saveThumbnail(path, jpeg) {
+      await bucket.file(path).save(jpeg, { resumable: false, preconditionOpts: { ifGenerationMatch: 0 },
+        metadata: { contentType: 'image/jpeg', cacheControl: 'private, no-store' } });
+    },
     deleteUpload: process.env.GCS_PURGE_ENABLED === 'true' ? async (path, generation) => {
       try { await bucket.file(path).delete({ ifGenerationMatch: generation }); }
       catch (error) { if (error.code !== 404) throw error; }
+      await bucket.file(thumbnailPath(path, generation)).delete({ ignoreNotFound: true });
     } : undefined,
     async readJson(path) {
       for (let attempt = 0; attempt < 4; attempt++) {

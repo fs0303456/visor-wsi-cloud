@@ -185,6 +185,19 @@ function makeHeader(levels) {
 
 export async function buildSharedTiff(read, originalSize) {
   const levels = await readLevels(read, originalSize);
+  return virtualImage(levels, read);
+}
+
+// Reutilizar únicamente el nivel más pequeño de la pirámide validada.
+export async function reducedTiff(read, originalSize) {
+  const level = (await readLevels(read, originalSize)).at(-1);
+  check(level.width * level.height <= 32_000_000 && level.n <= 1024);
+  const small = virtualImage([level], read);
+  check(small.size <= 8 * MiB);
+  return small.range(0, small.size - 1);
+}
+
+function virtualImage(levels, read) {
   const { header, size } = makeHeader(levels);
   return { size, async range(start, end) {
     check(start >= 0 && start <= end && end < size && end - start < 8 * MiB);

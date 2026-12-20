@@ -1,3 +1,4 @@
+import { createThumbnails } from './thumbnails.js';
 import { createServer } from 'node:http';
 import { readCatalog } from './catalog.js';
 import { cloudConfig, createSigner } from './signing.js';
@@ -30,7 +31,9 @@ const userObjects = objects ?? (!process.env.K_SERVICE && createLocalCatalogObje
 const users = webConfig && userObjects ? createUserService(userObjects, webConfig.username) : undefined;
 const authenticate = createWebAuth(webConfig, { users, secure: Boolean(process.env.K_SERVICE), trustedProxyHops, resolveShare: catalog ? key => catalog.resolveShare(key) : undefined });
 const uploads = objects ? createUploadService(objects, { assertFolder: id => catalog.assertFolder(id) }) : undefined;
-const application = createHandler({ cases, config, uploads, catalog, users, signObject: createSigner(config), devMiddleware: vite?.middlewares });
+const signObject = createSigner(config);
+const thumbnails = objects ? createThumbnails(objects, signObject) : undefined;
+const application = createHandler({ cases, config, uploads, catalog, users, signObject, thumbnails, devMiddleware: vite?.middlewares });
 const server = createServer((req, res) => {
   authenticate(req, res, () => application(req, res)).catch(() => {
     if (!res.headersSent) { res.writeHead(500, { 'Cache-Control': 'no-store' }); res.end('No se pudo completar la solicitud.'); }

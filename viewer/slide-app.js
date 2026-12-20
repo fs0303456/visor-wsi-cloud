@@ -317,6 +317,10 @@ async function openSelected({ renew = false } = {}) {
     $('stage-label').hidden = item.mode !== 'demo';
     const dimensions = await viewer.open(input, position, item.mode === 'gcs' && (lastAccess?.kind ?? item.kind) === 'photo' ? 'photo' : 'slide');
     if (current !== operation) return;
+    if (!renew && !readOnly && !sharedView && item.mode === 'gcs') {
+      // Migración gradual al abrir un caso existente.
+      fetch('/api/cases/' + encodeURIComponent(item.id) + '/thumbnail', { method: 'POST' }).catch(() => {});
+    }
     session.dimensions = `${dimensions.width}×${dimensions.height}`;
     if (dimensions.label && !sharedView) drawLabel(dimensions.label, $('slide-label-image'), () => current === operation).then(() => {
       if (current === operation) $('slide-label').hidden = false;

@@ -3,7 +3,7 @@ import { loginUrl } from './session.js';
 import { CATALOG_ORDERS, catalogDate, catalogSize, compareCatalog } from './catalog-order.js';
 import { createCatalogUploads } from './catalog-upload.js';
 import { setupTrash } from './trash.js';
-import { loadThumbnail, supportsThumbnail } from './catalog-thumbnails.js';
+import { prepareThumbnails, loadThumbnail, supportsThumbnail } from './catalog-thumbnails.js';
 
 const $ = id => document.getElementById(id);
 const text = (tag, value, className) => {
@@ -39,6 +39,7 @@ export function setupCatalog({ openCase, openFolder, refresh, onNavigate }) {
   let folders = [], cases = [], orderedFolderCases = [], enabled = false, uploadsEnabled = false, selectedId, action;
   // Clave de un enlace compartido: se conserva en las direcciones para que recargar siga funcionando.
   const shareKey = /^[a-f0-9]{32}$/.test(new URLSearchParams(location.search).get('key') || '') ? new URLSearchParams(location.search).get('key') : null;
+  let canPrepare = false;
   let sharedView = false, shareTarget, sharingEnabled = false;
   let dragged, dropTarget, moving = false, ignoreClickUntil = 0;
   const dragType = 'application/x-wsi-catalog-slide';
@@ -387,10 +388,20 @@ export function setupCatalog({ openCase, openFolder, refresh, onNavigate }) {
     if (!item || frame.dataset.loading) return;
     frame.dataset.loading = '1'; frame.classList.add('catalog-thumb-loading');
     loadThumbnail(item).then(url => {
-      frame.classList.remove('catalog-thumb-loading');
-      if (!url) { frame.classList.add('catalog-thumb-missing'); return; }
-      const image = document.createElement('img'); image.src = url; image.alt = ''; image.decoding = 'async';
-      frame.append(image); frame.classList.add('catalog-thumb-ready');
+      const missing = () => {
+        frame.classList.remove('catalog-thumb-loading');
+        frame.classList.add('catalog-thumb-missing');
+        frame.title = 'Vista previa no disponible';
+      };
+      if (!url) return missing();
+      const image = document.createElement('img');
+      image.alt = ''; image.decoding = 'async';
+      image.onerror = missing;
+      image.onload = () => {
+        frame.classList.remove('catalog-thumb-loading');
+        frame.append(image); frame.classList.add('catalog-thumb-ready');
+      };
+      image.src = url;
     });
   }
   function observeThumbnails() {
@@ -547,6 +558,9 @@ export function setupCatalog({ openCase, openFolder, refresh, onNavigate }) {
       dropDestination(row, () => item.id);
       $('folder-list').append(row);
     }
+    const targets = canPrepare ? visibleCases.filter(item => item.mode === 'gcs') : [];
+    $('prepare-thumbnails').hidden = !targets.length;
+    $('prepare-thumbnails').onclick = () => { closeMenus(); prepareThumbnails(targets, render); };
     for (const item of visibleCases) {
       const row = text('div', '', 'catalog-row');
       row.dataset.id = item.id; row.setAttribute('role', 'row'); row.setAttribute('aria-selected', 'false');
@@ -579,6 +593,7 @@ export function setupCatalog({ openCase, openFolder, refresh, onNavigate }) {
     path: fullPath,
     update(data, id) {
       folders = data.folders || []; cases = data.cases; enabled = Boolean(data.catalogEnabled);
+      canPrepare = Boolean(data.canPrepareThumbnails);
       sharingEnabled = Boolean(data.sharingEnabled);
       $('new-menu').hidden = Boolean(data.readOnly);
       if (data.readOnly) {

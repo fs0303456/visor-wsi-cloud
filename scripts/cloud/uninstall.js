@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { validateService } from './resources.js';
 
 const repository = 'cloud-run-source-deploy';
-const appFile = /^(?:metadata\/portal\/(?:(?:folders|cases|users)\.json|uploads\/[a-f0-9-]{36}\.json)|slides\/uploads\/(?:[a-f0-9-]{36}\.svs|photos\/[a-f0-9-]{36}\.jpg))$/;
+const appFile = /^(?:metadata\/portal\/(?:(?:folders|cases|users)\.json|thumbnails\/[a-f0-9]{64}\.jpg|uploads\/[a-f0-9-]{36}\.json)|slides\/uploads\/(?:[a-f0-9-]{36}\.svs|photos\/[a-f0-9-]{36}\.jpg))$/;
 const member = email => 'serviceAccount:' + email;
 const location = c => '--region=' + c.region;
 const registry = c => ['--location=' + c.region, '--repository=' + repository];

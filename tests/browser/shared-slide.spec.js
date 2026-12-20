@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
+import { createThumbnails } from '../../server/thumbnails.js';
 import { createFolderService } from '../../server/folders.js';
 import { createHandler, parseRange } from '../../server/app.js';
 import { createWebAuth, generateWebCredentials } from '../../server/web-auth.js';
@@ -19,16 +20,27 @@ test('El visitante abre un SVS JPEG real sin recibir el original ni la etiqueta'
   const { config } = await generateWebCredentials();
   const auth = createWebAuth(config, { secure: false, resolveShare: key => catalog.resolveShare(key) });
   const endpoint = server => 'http://127.0.0.1:' + server.address().port;
+  let reads = 0;
   const storage = createServer((req, res) => {
+    reads++;
     const { start, end } = parseRange(req.headers.range, size);
     res.writeHead(206, { 'Content-Range': 'bytes ' + start + '-' + end + '/' + size, 'Content-Length': end - start + 1 });
     createReadStream(file, { start, end }).pipe(res);
   });
+  const signObject = async () => ({ url: endpoint(storage), generation: '1234', expiresAt: new Date(Date.now() + 600000).toISOString() });
+  const previews = new Map();
+  const thumbnails = createThumbnails({
+    hasThumbnail: async path => previews.has(path),
+    saveThumbnail: async (path, bytes) => previews.set(path, bytes),
+    readThumbnail: async path => previews.get(path),
+  }, signObject);
   const handler = createHandler({ cases: [item], catalog, config: { project: 'p', bucket: 'b', signer: 's' },
-    signObject: async () => ({ url: endpoint(storage), generation: '1234', expiresAt: new Date(Date.now() + 600000).toISOString() }) });
+    signObject, thumbnails });
   const server = createServer((req, res) => auth(req, res, () => handler(req, res)));
   for (const app of [storage, server]) await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
   try {
+    expect(await thumbnails.ensure(item)).toBe(true);
+    const initialReads = reads;
     let partials = 0;
     const failures = [];
     page.on('response', r => {
@@ -37,6 +49,12 @@ test('El visitante abre un SVS JPEG real sin recibir el original ni la etiqueta'
     });
     await observeEngine(page);
     await page.goto(endpoint(server) + '/folders/' + folder.id + '?key=' + shareKey);
+    await clickControl(page, '#catalog-view');
+    await expect(page.locator('.catalog-thumb img')).toBeVisible();
+    expect(reads).toBe(initialReads);
+    await page.reload();
+    await expect(page.locator('.catalog-thumb img')).toBeVisible();
+    expect(reads).toBe(initialReads);
     await page.locator('.case-button').filter({ hasText: 'Lámina 1' }).click();
     await expect(page.locator('#zoom-in')).toBeEnabled({ timeout: 25000 });
     await expect(page.locator('#loading')).toBeHidden({ timeout: 15000 });

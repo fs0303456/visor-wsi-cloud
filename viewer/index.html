@@ -48,6 +48,7 @@
             <div class="catalog-menu-items">
               <button id="folder-share" class="catalog-menu-action" type="button" hidden>Compartir carpeta…</button>
               <button id="folder-rename" class="catalog-menu-action" type="button" hidden>Renombrar carpeta</button>
+              <button id="prepare-thumbnails" class="catalog-menu-action" type="button" hidden>Preparar miniaturas…</button>
               <button id="trash-open" class="catalog-menu-action" type="button" hidden>Papelera</button>
               <a id="folder-independent" class="catalog-menu-action" hidden target="_blank" rel="noopener">Abrir carpeta sola ↗</a>
             </div>
@@ -74,6 +75,15 @@
 
       <dialog id="catalog-dialog" aria-labelledby="catalog-dialog-title" aria-describedby="catalog-dialog-note"><form id="catalog-dialog-form"><h2 id="catalog-dialog-title">Nueva carpeta</h2><p id="catalog-dialog-note"></p><label id="catalog-name-label">Nombre<input id="catalog-name" maxlength="160" required /></label><label id="catalog-destination-label" hidden>Carpeta de destino<select id="catalog-destination"></select></label><p id="catalog-dialog-error" role="alert"></p><div class="catalog-dialog-buttons"><button id="catalog-dialog-cancel" type="button" class="button button-secondary">Cancelar</button><button id="catalog-dialog-save" type="submit" class="button button-primary">Guardar</button></div></form></dialog>
 
+      <dialog id="preview-dialog" aria-labelledby="preview-title">
+        <h2 id="preview-title">Preparar miniaturas</h2>
+        <p id="preview-note"></p>
+        <p id="preview-progress" role="status"></p>
+        <div class="catalog-dialog-buttons">
+          <button id="preview-close" type="button" class="button button-secondary">Cancelar</button>
+          <button id="preview-start" type="button" class="button button-primary">Preparar</button>
+        </div>
+      </dialog>
       <dialog id="users-dialog" aria-labelledby="users-title">
         <h2 id="users-title">Usuarios</h2>
         <p>Ambos permisos dan acceso al catálogo completo, incluidas las etiquetas y fotografías.</p>

@@ -24,9 +24,11 @@ Comprueba la cuenta y la región antes de confirmar con el ID del proyecto. A pa
 
 Guarda la contraseña en un gestor y escribe `GUARDADA`. Espera a que termine la compilación. Si se interrumpe, vuelve a ejecutar el comando con el mismo perfil para retomar la instalación.
 
-## Verifica el visor
+## Verifica el visor y el almacenamiento
 
 Abre la URL que imprime la terminal, inicia sesión y sube un SVS de prueba sin datos personales. Comprueba que puedes abrirlo, hacer zoom y volver al catálogo.
+
+El instalador conserva la clase de almacenamiento configurada. En un bucket nuevo se usa Standard. Para revisar Autoclass sin cambiar nada, ejecuta `npm run autoclass -- --modo archive --plan`. Consulta [la guía de almacenamiento](ALMACENAMIENTO.md) antes de activarlo.
 
 Guarda una copia privada de `~/.config/visor-wsi/visor.json`. El perfil identifica los recursos para futuras actualizaciones y desinstalaciones. No contiene una copia de las láminas ni de la contraseña.
 

@@ -25,7 +25,9 @@ async function setup() {
   await catalog.updateCase(cases[2], { folderId: other.id });
   await catalog.updateCase(cases[3], { folderId: shared.id });
   const { config } = await generateWebCredentials();
-  const handler = createHandler({ cases, catalog, config: { project: 'p', bucket: 'b', signer: 's' },
+  const handler = createHandler({ cases, catalog,
+    thumbnails: { read: async () => Buffer.from([255,216,255,217]) },
+    config: { project: 'p', bucket: 'b', signer: 's' },
     signObject: async name => ({ url: `https://storage.googleapis.com/b/${name}`, generation: '1' }) });
   let clock = 0;
   const auth = createWebAuth(config, { secure: false, now: () => clock, resolveShare: key => catalog.resolveShare(key) });
@@ -141,4 +143,21 @@ test('El enlace muestra solo su carpeta y subcarpetas, sin permitir cambios, y d
     assert.equal(link.status, 303);
     assert.equal(link.headers.get('location'), '/auth/login?shared=invalid');
   } finally { await close(server); }
+});
+
+test('Un invitado solo puede leer miniaturas de su carpeta mediante alias vigentes', async t => {
+  const { catalog, shared, base, server } = await setup();
+  t.after(() => close(server));
+  const {shareKey} = await catalog.shareFolder(shared.id);
+  const data = await (await fetch(base+'/api/cases?key='+shareKey)).json();
+  const get = (id,method='GET') => fetch(base+'/api/cases/'+id+'/thumbnail?key='+shareKey,{method, headers:{Origin:base}});
+  const id = data.cases[0].id;
+  const ok = await get(id);
+  assert.equal(ok.status,200);
+  assert.match(ok.headers.get('cache-control'),/no-store/);
+  assert.equal((await get('OUTSIDE')).status,404);
+  assert.equal((await get('IN-ROOT')).status,404);
+  assert.equal((await get(id,'POST')).status,403);
+  await catalog.unshareFolder(shared.id);
+  assert.notEqual((await get(id)).status,200);
 });

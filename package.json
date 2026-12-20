@@ -1,12 +1,13 @@
 {
   "name": "visor-wsi-cloud",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
+    "autoclass": "node scripts/cloud.js autoclass",
     "instalar": "node scripts/cloud.js install",
     "actualizar": "node scripts/cloud.js update",
     "desinstalar": "node scripts/cloud.js uninstall",
@@ -23,7 +24,8 @@
     "@google-cloud/storage": "8.4.0",
     "geotiff-tilesource": "2.3.2",
     "google-auth-library": "11.3.1",
-    "openseadragon": "6.1.1"
+    "openseadragon": "6.1.1",
+    "sharp": "0.34.5"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

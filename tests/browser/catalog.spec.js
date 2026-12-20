@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { test, expect } from '@playwright/test';
 import { createServer } from 'node:http';
 import { createFolderService } from '../../server/folders.js';
@@ -18,7 +19,9 @@ test.beforeEach(async () => {
   objects = memoryCatalogObjects(); catalog = createFolderService(objects);
   credentials = await generateWebCredentials();
   const uploads = createUploadService(objects, { assertFolder: id => catalog.assertFolder(id) });
+  const jpeg = await sharp({ create: { width: 16, height: 16, channels: 3, background: 'pink' } }).jpeg().toBuffer();
   const handler = createHandler({ cases: initialCases, uploads, catalog,
+    thumbnails: { read: async item => item.id === 'OTHER' ? null : jpeg, ensure: async () => true },
     config: { project: 'test', bucket: 'test', signer: 'test' },
     signObject: async () => ({ url: '/demo/slide.tif', generation: '1234' }) });
   const auth = createWebAuth(credentials.config, { secure: false, resolveShare: key => catalog.resolveShare(key) });
@@ -396,7 +399,7 @@ test('Selecciona varias láminas con un recuadro o Ctrl+clic y las mueve juntas 
   expect(snapshot.cases.map(item => item.folderIds)).toEqual([[source.id], [source.id], [source.id]]);
 });
 
-test('La vista de tarjetas muestra miniaturas de las láminas, las guarda y recuerda la vista', async ({ page }) => {
+test('La vista de tarjetas muestra miniaturas de las láminas, sin leer los originales y recuerda la vista', async ({ page }) => {
   const folder = await catalog.create({ name: 'Miniaturas' });
   for (const item of initialCases.slice(0, 2)) await catalog.updateCase(item, { folderId: folder.id });
   await page.goto(`${base}/?folder=${folder.id}`); await login(page);
@@ -410,12 +413,12 @@ test('La vista de tarjetas muestra miniaturas de las láminas, las guarda y recu
   expect(await thumb.evaluate(image => image.naturalWidth > 0 && image.naturalHeight > 0)).toBe(true);
   await expect(page.locator('.catalog-row[data-id="CASE-B"] .catalog-thumb img')).toBeVisible();
   await page.screenshot({ path: 'results/catalogo-tarjetas-miniaturas.png', fullPage: true });
-  expect(access).toHaveLength(2);
-  // Al recargar se conserva la vista y la miniatura sale del almacenamiento del navegador.
+  expect(access).toHaveLength(0);
+  // Cada lectura de la miniatura vuelve a comprobar el acceso.
   await page.reload();
   await expect(page.locator('#catalog-panel')).toHaveClass(/catalog-tiles/);
   await expect(thumb).toBeVisible();
-  expect(access).toHaveLength(2);
+  expect(access).toHaveLength(0);
   await expect(page.locator('#catalog-view')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#catalog-view-list').click();
   await expect(page.locator('#catalog-view-list')).toHaveAttribute('aria-pressed', 'true');
@@ -506,4 +509,25 @@ test('Compartir una carpeta genera un enlace con clave que solo muestra esa carp
   await expect(guest).toHaveURL(/\/auth\/login\?shared=invalid/);
   await expect(guest.locator('#shared-invalid')).toContainText('ya no está disponible');
   await guestContext.close();
+});
+
+test('Preparar miniaturas solo procesa los archivos visibles tras confirmar y permite cancelar', async ({ page }) => {
+  const folder = await catalog.create({name:'Archivo'});
+  await catalog.updateCase(initialCases[0], {folderId:folder.id});
+  await page.goto(base+'/?folder='+folder.id);
+  await login(page);
+  const generated = [];
+  page.on('request', r => {
+    if (r.method()==='POST' && r.url().endsWith('/thumbnail')) generated.push(new URL(r.url()).pathname);
+  });
+  await clickControl(page, '#prepare-thumbnails');
+  await expect(page.locator('#preview-note')).toContainText('Standard');
+  await page.locator('#preview-close').click();
+  expect(generated).toEqual([]);
+  await clickControl(page, '#prepare-thumbnails');
+  await page.locator('#preview-start').click();
+  await expect(page.locator('#preview-progress')).toContainText('Disponibles 1 de 1');
+  expect(generated).toEqual(['/api/cases/CASE-A/thumbnail']);
+  await page.locator('#preview-close').click();
+  await expect(page.locator('#preview-dialog')).not.toBeVisible();
 });

@@ -1,14 +1,10 @@
-import { catalogDate, catalogSize } from './catalog-order.js';
 import { isLabelDescription, rgbToRgba } from './label.js';
 
-// Miniaturas de láminas para la vista de tarjetas. Se leen de la imagen reducida
-// que el SVS ya contiene (sin descargar la pirámide) y se guardan en el navegador.
-const cacheName = 'wsi-catalog-thumbnails-v1';
-const width = 360, maxConcurrent = 3, maxSourcePixels = 4_000_000;
-const memory = new Map(), waiting = [];
-let active = 0, library;
-
-const thumbnailKey = item => `${item.id}:${catalogSize(item) ?? ''}:${catalogDate(item) ?? ''}`;
+if (typeof window !== 'undefined' && window.caches) {
+  window.caches.delete('wsi-catalog-thumbnails-v1').catch(() => {});
+}
+const width = 360, maxSourcePixels = 4_000_000;
+let library, demo;
 export const supportsThumbnail = item => item.mode === 'gcs' || item.mode === 'demo';
 
 function loadLibrary() {
@@ -17,11 +13,6 @@ function loadLibrary() {
   });
   return library;
 }
-async function cache() {
-  try { return 'caches' in window ? await caches.open(cacheName) : null; } catch { return null; }
-}
-const cacheUrl = key => new URL(`/__catalog-thumbnails/${encodeURIComponent(key)}`, location.origin).href;
-
 // Elige la imagen reducida más pequeña que siga viéndose nítida, sin etiqueta ni macro.
 export function chooseThumbnailImage(images) {
   const candidates = images.filter(image => {
@@ -32,12 +23,9 @@ export function chooseThumbnailImage(images) {
   return image && image.getWidth() * image.getHeight() <= maxSourcePixels ? image : undefined;
 }
 
-async function render(item) {
-  const response = await fetch(`/api/cases/${encodeURIComponent(item.id)}/access`, { method: 'POST' });
-  const access = await response.json().catch(() => ({}));
-  if (!response.ok || !access.url) throw new Error(access.error || 'Sin acceso a la lámina.');
+async function renderDemo() {
   const OpenSeadragon = await loadLibrary();
-  const sources = await OpenSeadragon.GeoTIFFTileSource.getAllTileSources(access.url, {
+  const sources = await OpenSeadragon.GeoTIFFTileSource.getAllTileSources('/demo/slide.tif', {
     logLatency: false, GeoTIFFOptions: { allowFullFile: false, blockSize: 65536, cacheSize: 20, maxRanges: 1 },
   });
   const image = chooseThumbnailImage(sources.flatMap(source => source.GeoTIFFImages ?? []));
@@ -47,25 +35,55 @@ async function render(item) {
   const rgb = await image.readRGB({ interleave: true, width: w, height: h });
   const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
   canvas.getContext('2d').putImageData(new ImageData(rgbToRgba(rgb, w, h), w, h), 0, 0);
-  return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  return canvas.toDataURL('image/jpeg', 0.85);
 }
 
-async function produce(item) {
-  const key = thumbnailKey(item), store = item.protectedView ? null : await cache();
-  const stored = await store?.match(cacheUrl(key)).catch(() => null);
-  if (stored) return URL.createObjectURL(await stored.blob());
-  await new Promise(resolve => { if (active < maxConcurrent) { active++; resolve(); } else waiting.push(resolve); });
-  try {
-    const blob = await render(item);
-    if (!blob) return null;
-    await store?.put(cacheUrl(key), new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } })).catch(() => {});
-    return URL.createObjectURL(blob);
-  } finally { const next = waiting.shift(); if (next) next(); else active--; }
+// Nunca pedir /access para mostrar una tarjeta.
+export async function loadThumbnail(item) {
+  if (item.mode === 'demo') return demo ??= renderDemo().catch(() => null);
+  return '/api/cases/' + encodeURIComponent(item.id) + '/thumbnail';
 }
 
-// Devuelve la URL de la miniatura o null si la lámina no tiene una imagen reducida utilizable.
-export function loadThumbnail(item) {
-  const key = thumbnailKey(item);
-  if (!memory.has(key)) memory.set(key, produce(item).catch(() => null));
-  return memory.get(key);
+export function prepareThumbnails(items, refresh) {
+  const dialog = document.getElementById('preview-dialog');
+  const close = document.getElementById('preview-close');
+  const start = document.getElementById('preview-start');
+  const status = document.getElementById('preview-progress');
+  document.getElementById('preview-note').textContent =
+    'Se revisarán los ' + items.length + ' archivos de esta vista. Solo se leerán originales sin miniatura. Esto puede generar costes y devolver láminas archivadas a Standard.';
+  status.textContent = '';
+  start.hidden = false;
+  close.textContent = 'Cancelar';
+  let busy = false, stop = false;
+  close.onclick = () => {
+    if (!busy) return dialog.close();
+    stop = true;
+    close.disabled = true;
+    close.textContent = 'Deteniendo…';
+  };
+  dialog.oncancel = event => { if (busy) { event.preventDefault(); close.onclick(); } };
+  start.onclick = async () => {
+    start.hidden = true;
+    busy = true;
+    close.textContent = 'Detener';
+    let done = 0, available = 0;
+    for (const item of items) {
+      if (stop) break;
+      status.textContent = 'Revisando archivo ' + (done + 1) + ' de ' + items.length + '…';
+      try {
+        const result = await fetch('/api/cases/' + encodeURIComponent(item.id) + '/thumbnail', { method: 'POST' });
+        if ([401,403].includes(result.status)) { stop = true; break; }
+        if (result.ok && (await result.json()).available) available++;
+      } catch { stop = true; break; }
+      done++;
+    }
+    busy = false;
+    status.textContent = (stop ? 'Proceso detenido. ' : '') + 'Disponibles ' + available +
+      ' de ' + done + ' revisadas. Sin miniatura ' + (done - available) + '.';
+    close.textContent = 'Cerrar';
+    close.disabled = false;
+    refresh();
+  };
+  dialog.showModal();
+  close.focus();
 }

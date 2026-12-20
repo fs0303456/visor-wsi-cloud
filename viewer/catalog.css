@@ -100,8 +100,10 @@
 .catalog-tiles .catalog-row-actions{position:absolute;right:8px;top:8px}
 #catalog-dialog{border:1px solid light-dark(#dce3ed,#30363e);border-radius:14px;padding:26px;width:min(460px,calc(100% - 32px));color:light-dark(#40546e,#a1b8d6)}
 #catalog-dialog::backdrop{background:#18304e55}
-#trash-dialog{border:1px solid light-dark(#dce3ed,#30363e);border-radius:14px;padding:24px;width:min(540px,calc(100% - 28px));color:light-dark(#40546e,#b4c6dc);overflow-wrap:anywhere}
-#trash-dialog::backdrop{background:#18304e55}
+#preview-dialog p{margin:12px 0;line-height:1.5}
+#preview-dialog h2{font-size:21px;font-weight:550}
+#preview-dialog,#trash-dialog{border:1px solid light-dark(#dce3ed,#30363e);border-radius:14px;padding:24px;width:min(540px,calc(100% - 28px));color:light-dark(#40546e,#b4c6dc);overflow-wrap:anywhere}
+#preview-dialog::backdrop,#trash-dialog::backdrop{background:#18304e55}
 #trash-title{font-size:21px;font-weight:550;margin:0}
 #trash-note,#trash-error,#trash-confirm{font-size:14px;line-height:1.5}
 #trash-list{max-height:45vh;overflow:auto}
