@@ -20,11 +20,36 @@ export function measureBackground(rgb, channels = 3) {
   return histograms.map(histogram => histogram.indexOf(Math.max(...histogram)));
 }
 
-// Lee el nivel más pequeño de la pirámide, una vez por lámina.
+// Distribuye las muestras por toda la imagen, sin repetir bloques en láminas estrechas.
+function sampleAxis(length, step, limit) {
+  const blocks = Math.ceil(length / step), count = Math.min(blocks, limit);
+  return Array.from({ length: count }, (_, i) => Math.floor((i + .5) * blocks / count) * step);
+}
+
+// En niveles grandes se decodifica por bloques, con el mismo límite de píxeles
+// y sin cambiar el criterio de fondo claro ni leer el nivel completo.
 export async function readBackground(pages) {
-  const smallest = pages?.reduce((a, b) => a.getWidth() * a.getHeight() <= b.getWidth() * b.getHeight() ? a : b);
-  if (!smallest || smallest.getWidth() * smallest.getHeight() > maxSamples) return;
-  return measureBackground(await smallest.readRGB({ interleave: true }));
+  if (!pages?.length) return;
+  const page = pages.reduce((a, b) => a.getWidth() * a.getHeight() <= b.getWidth() * b.getHeight() ? a : b);
+  const width = page.getWidth(), height = page.getHeight();
+  if (width * height <= maxSamples) return measureBackground(await page.readRGB({ interleave: true }));
+
+  const tw = page.getTileWidth(), th = page.getTileHeight();
+  const budget = Math.floor(maxSamples / (tw * th));
+  if (!Number.isSafeInteger(budget) || budget < 1 || tw <= 0 || th <= 0) return;
+  const xs = sampleAxis(width, tw, Math.min(5, Math.floor(Math.sqrt(budget))));
+  const ys = sampleAxis(height, th, Math.min(5, Math.floor(budget / xs.length)));
+  const windows = xs.flatMap(x => ys.map(y => [x, y, Math.min(x + tw, width), Math.min(y + th, height)]));
+  const pixels = new Uint8Array(windows.length * tw * th * 3);
+  let offset = 0;
+  for (let i = 0; i < windows.length; i += 3) {
+    const samples = await Promise.all(windows.slice(i, i + 3).map(window => page.readRGB({ window, interleave: true })));
+    for (const sample of samples) {
+      pixels.set(sample, offset);
+      offset += sample.length;
+    }
+  }
+  return measureBackground(pixels.subarray(0, offset));
 }
 
 // Matriz 3×3: lleva el fondo a un blanco neutro y, aparte, quita azul solo donde hay magenta.

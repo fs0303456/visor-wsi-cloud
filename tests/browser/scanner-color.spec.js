@@ -61,6 +61,14 @@ test('La lámina se abre corregida y «Ver original» muestra el color del escá
   await expect(button).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('Corrige el fondo al superar los seis millones de píxeles sin niveles menores', async ({ page }) => {
+  const large = await sharp({ create: { width: 3100, height: 2000, channels: 3, background: { r: 232, g: 252, b: 246 } } })
+    .tiff({ tile: true, tileWidth: 256, tileHeight: 256, pyramid: false, compression: 'deflate' }).toBuffer();
+  await observeEngine(page); await page.goto('/viewer?local=1'); await open(page, 'grande.tif', large);
+  await expect(page.locator('#color-violet')).toHaveValue('40');
+  near((await seen(page)).glass, [250, 250, 250]);
+});
+
 test('Sin fondo claro se conserva el color original', async ({ page }) => {
   const dark = await sharp({ create: { width: 600, height: 400, channels: 3, background: tissue } })
     .tiff({ tile: true, tileWidth: 256, tileHeight: 256, pyramid: true, compression: 'deflate' }).toBuffer();
