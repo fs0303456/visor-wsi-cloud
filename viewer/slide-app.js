@@ -7,8 +7,10 @@ import { compactJpeg, createPhotoNames } from './photography.js';
 import { loginUrl, catalogReturnPath } from './session.js';
 import './slide-page.css';
 import './measurements.css';
+import './touch.css';
 import { compareCatalog } from './catalog-order.js';
 import { drawLabel } from './label.js';
+import { touch } from './touch.js';
 
 const $ = id => document.getElementById(id);
 const parameters = new URLSearchParams(location.search);
@@ -24,7 +26,7 @@ let viewerQueue = [], queueMode = false, queueLabel = 'Lámina individual';
 const colorKeys = ['brightness', 'contrast', 'saturation'];
 const controls = ['zoom-in', 'zoom-out', 'home', 'fullscreen', 'rotate-left', 'rotate-right', 'rotation-slider', 'rotation-input', 'rotate-fine-left', 'rotate-fine-right', 'reset-rotation', 'save-view', 'return-view', 'map-toggle', ...MAGNIFICATION_PRESETS.map(value => `magnification-${value}`)];
 const formatBytes = value => value < 1024 * 1024 ? `${(value / 1024).toFixed(1)} KiB` : `${(value / 1024 / 1024).toFixed(2)} MiB`;
-controls.push('photo', 'reset-colors', ...colorKeys.map(key => `color-${key}`));
+controls.push('photo', 'photo-round', 'reset-colors', ...colorKeys.map(key => `color-${key}`));
 const formatTime = value => value < 1000 ? `${Math.round(value)} ms` : `${(value / 1000).toFixed(2)} s`;
 const setStatus = text => { $('viewer-status').textContent = text; };
 const notice = text => { $('view-notice').textContent = text; $('view-notice').hidden = !text; };
@@ -78,7 +80,7 @@ function updateView(view = lastView) {
   $('zoom-out').disabled = !available || !view.canZoomOut;
   $('return-view').disabled = !available || !views.get(selected?.id)?.bookmark;
   $('reset-rotation').disabled = !available || view.rotation === 0;
-  $('photo').disabled = !available || photoBusy;
+  updatePhotoButtons();
   const reference = view.magnification;
   const format = value => value.toLocaleString('es', { maximumSignificantDigits: 4,
     notation: value > 1e6 || (value > 0 && value < .001) ? 'scientific' : 'standard' });
@@ -97,6 +99,9 @@ function updateView(view = lastView) {
     button.setAttribute('aria-pressed', String(active));
     button.title = `${value}× equivalente (tecla ${MAGNIFICATION_PRESETS.indexOf(value) + 1})${reference.estimated ? ' · referencia estimada' : ''}${reachable ? '' : ' · fuera de los límites de zoom de esta imagen'}`;
   }
+}
+function updatePhotoButtons() {
+  for (const id of ['photo', 'photo-round']) $(id).disabled = !available || photoBusy;
 }
 function rememberView() {
   const state = viewer.state();
@@ -160,7 +165,7 @@ $('crosshair-toggle').addEventListener('click', () => {
 async function takePhoto() {
   if (!available || photoBusy) return;
   const current = operation, source = selected, name = selected.file?.name || selected.title || selected.id;
-  photoBusy = true; $('photo').disabled = true;
+  photoBusy = true; updatePhotoButtons();
   try {
     const captured = viewer.photograph();
     notice('Comprimiendo fotografía…');
@@ -188,10 +193,11 @@ async function takePhoto() {
   } catch (error) {
     if (current === operation) showError(new Error(`No se pudo descargar la fotografía. ${error.name === 'SecurityError' ? 'El origen de la imagen no permite exportar el canvas.' : error.message}`));
   } finally {
-    photoBusy = false; $('photo').disabled = !available;
+    photoBusy = false; updatePhotoButtons();
   }
 }
 $('photo').addEventListener('click', takePhoto);
+$('photo-round').addEventListener('click', takePhoto);
 
 function reset() {
   rememberView(); available = false;
@@ -391,7 +397,8 @@ $('map-toggle').addEventListener('click', () => {
   $('map-shell').hidden = !$('map-shell').hidden;
   $('map-toggle').setAttribute('aria-pressed', String(!$('map-shell').hidden));
 });
-$('map-shell').hidden = matchMedia('(max-width: 760px)').matches;
+// En tabletas y teléfonos el mapa empieza oculto. Sigue disponible en Más herramientas → Vista.
+$('map-shell').hidden = matchMedia('(max-width: 760px)').matches || touch.matches;
 $('map-toggle').setAttribute('aria-pressed', String(!$('map-shell').hidden));
 function updateFullscreen() {
   const expanded = document.fullscreenElement === $('viewer-panel') || $('viewer-panel').classList.contains('panel-expanded');

@@ -5,6 +5,7 @@ import { createMeasurements } from './measurements.js';
 import { snapshot, colorFilter, centralCrop } from './photography.js';
 import { findLabelImage, isLabelDescription } from './label.js';
 import { inspectTiffChain } from '../server/tiff-check.js';
+import { touch } from './touch.js';
 
 enableGeoTIFFTileSource(OpenSeadragon);
 
@@ -177,6 +178,38 @@ export function createSlideViewer({ onDraw, onReady, onError, onView, onLoading,
   for (const name of ['canvas-double-click', 'canvas-drag', 'canvas-pinch', 'navigator-click', 'navigator-drag']) {
     viewer.addHandler(name, () => { if (image) { mode = 'free'; stopKeys(); } });
   }
+  // Gesto de dos dedos: mover, ampliar y girar a la vez, con la imagen fija bajo los dedos.
+  // El motor recibe un evento por dedo y mezcla posiciones de antes y después, por lo que la imagen
+  // se desvía al ampliar y gira el doble. Aquí cada paso parte de la posición real de ambos dedos.
+  // Los primeros grados se ignoran para que ampliar no tuerza la imagen.
+  const rotationDeadZone = 12, straightenWithin = 5;
+  let fingers, twist = 0, twisting = false;
+  function follow(from, to, factor, degrees) {
+    const viewport = viewer.viewport, anchor = viewport.pointFromPixel(from, true);
+    if (degrees) viewport.setRotation(viewport.getRotation(true) + degrees, true);
+    viewport.zoomTo(Math.min(viewport.getMaxZoom(), Math.max(viewport.getMinZoom(), viewport.getZoom(true) * factor)), null, true);
+    viewport.panTo(viewport.getCenter(true).plus(anchor.minus(viewport.pointFromPixel(to, true))), true);
+    viewport.applyConstraints(true); report();
+  }
+  viewer.addHandler('canvas-pinch', event => {
+    if (!image || !touch.matches) return;
+    event.preventDefaultPanAction = event.preventDefaultZoomAction = event.preventDefaultRotateAction = true;
+    const [a, b] = [...event.gesturePoints].sort((x, y) => x.id - y.id).map(point => point.currentPos);
+    const previous = fingers;
+    fingers = { center: a.plus(b).divide(2), distance: Math.max(1, a.distanceTo(b)), angle: Math.atan2(a.y - b.y, a.x - b.x) * 180 / Math.PI };
+    if (!previous) return;
+    const turn = normalizeAngle(fingers.angle - previous.angle + 180) - 180, turning = twisting;
+    if (!twisting) { twist += turn; twisting = Math.abs(twist) >= rotationDeadZone; }
+    follow(previous.center, fingers.center, fingers.distance / previous.distance, turning ? turn : 0);
+  });
+  viewer.canvas.addEventListener('pointerdown', () => { fingers = undefined; twist = 0; twisting = false; }, { capture: true });
+  for (const name of ['pointerup', 'pointercancel']) viewer.canvas.addEventListener(name, () => {
+    if (!twisting || !image || !fingers) return;
+    twisting = false;
+    // Al soltar cerca de una posición recta, enderezar.
+    const rotation = viewer.viewport.getRotation(true), rest = Math.round(rotation / 90) * 90 - rotation;
+    if (rest && Math.abs(rest) <= straightenWithin) follow(fingers.center, fingers.center, 1, rest);
+  });
   viewer.addHandler('tile-drawn', event => {
     if (!image || event.tiledImage !== image) return;
     if (!first) {

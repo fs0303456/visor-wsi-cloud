@@ -46,7 +46,9 @@ test('Regla táctil con pantalla de alta densidad y foto con escala opcional', a
     await expect(page.locator('#ruler-distance')).toBeHidden();
     await clickControl(page, '#photo-scale');
     const pending = page.waitForEvent('download');
-    await clickControl(page, '#photo');
+    // En pantallas táctiles el botón redondo sustituye a «Foto» y se oculta con el menú abierto.
+    if (await page.locator('#viewer-tools').isVisible()) await page.locator('#tools-toggle').tap();
+    await page.locator('#photo-round').tap();
     const stream = await (await pending).createReadStream(), chunks = [];
     for await (const data of stream) chunks.push(data);
     const black = await page.evaluate(async base64 => {
