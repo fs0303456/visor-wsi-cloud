@@ -10,6 +10,29 @@ Hazlo preferiblemente mientras los originales estén en Standard. Generar la vis
 
 El generador de SVS utiliza el nivel más pequeño de una pirámide TIFF JPEG compatible y excluye etiquetas y macros. Omite vistas incompatibles o demasiado grandes. Revisa siempre los datos visibles en el propio tejido. Al restaurar se conserva la miniatura. El borrado definitivo de una carga también retira su miniatura.
 
+## Vaciar la papelera
+
+Enviar a la papelera no libera espacio. Solo la cuenta inicial puede vaciarla, y solo si se activa antes el borrado definitivo. Requiere la versión 0.6.6 o posterior y un perfil de instalación.
+
+En Cloud Shell, dentro del repositorio, descarga los comandos nuevos, actualiza el visor y activa el borrado.
+
+```bash
+git pull
+npm run actualizar
+npm run papelera -- --modo activar
+```
+
+| Objetivo | Comando |
+| --- | --- |
+| Consultar el estado y los días de borrado recuperable | `npm run papelera` |
+| Simular sin modificar | `npm run papelera -- --modo activar --plan` |
+| Activar | `npm run papelera -- --modo activar` |
+| Desactivar | `npm run papelera -- --modo desactivar` |
+
+La activación concede a la cuenta del servicio el rol `storage.objectUser`, limitado a `slides/uploads/`, y crea una revisión de Cloud Run con el mismo código. Si la comprobación falla, el tráfico vuelve a la revisión anterior. Las actualizaciones posteriores conservan la opción.
+
+Después, abre **⋯ → Papelera → Vaciar papelera** y escribe `VACIAR`. Se eliminan todas las láminas y fotografías de la papelera junto con sus miniaturas. Se conservan los archivos que siguen en otra carpeta. El visor no puede deshacerlo. Google puede conservar y cobrar una copia recuperable durante los días que indica `npm run papelera`. Los nombres de las láminas eliminadas permanecen en los registros internos del catálogo.
+
 ## Autoclass desde Cloud Shell
 
 Usa un clon actualizado de la versión 0.6.5 o posterior para administrar o desinstalar una instalación con miniaturas. Actualiza primero el servicio para evitar que versiones anteriores del visor lean originales al mostrar tarjetas.

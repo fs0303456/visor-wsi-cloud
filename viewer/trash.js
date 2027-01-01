@@ -1,7 +1,8 @@
 const $ = id => document.getElementById(id);
+const count = (value, one, many) => value + ' ' + (value === 1 ? one : many);
 const dates = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
 
-export function setupTrash({ save, sourceFolder, displayPath, dragStatus }) {
+export function setupTrash({ save, sourceFolder, displayPath, dragStatus, formatBytes }) {
   let data, busy = false;
   const dialog = $('trash-dialog'), list = $('trash-list'), apply = $('trash-apply');
   const close = $('trash-close'), confirm = $('trash-confirm'), input = confirm.querySelector('input');
@@ -41,7 +42,8 @@ export function setupTrash({ save, sourceFolder, displayPath, dragStatus }) {
   }
 
   function promptEmpty(revision) {
-    show('¿Vaciar la papelera?', 'Los archivos subidos al portal se eliminarán del almacenamiento. Los originales base y los archivos con accesos activos se conservan. Esta acción no se puede deshacer desde el visor.',
+    show('¿Vaciar la papelera?', (data.purgeCount ? 'Se eliminarán del almacenamiento ' + count(data.purgeCount, 'archivo', 'archivos') + ' (' + formatBytes(data.purgeBytes) + '). Google puede conservar y cobrar una copia recuperable durante unos días.'
+      : 'No hay archivos que eliminar del almacenamiento.') + ' Los originales base y los archivos con accesos activos se conservan. Esta acción no se puede deshacer desde el visor.',
       'Eliminar definitivamente', () => {
         if (input.value !== 'VACIAR') { input.focus(); return; }
         run('/api/trash', { revision, confirm: input.value }, 'DELETE', 'Papelera vaciada.');
@@ -54,17 +56,27 @@ export function setupTrash({ save, sourceFolder, displayPath, dragStatus }) {
   }
 
   function showList() {
-    const { revision, items } = data;
+    const { revision, items, purgeCount, purgeBytes } = data;
     const note = 'Se recupera la ubicación original si todavía existe. Los enlaces revocados no se reactivan.';
-    show('Papelera', items.length ? [note, data.emptyReason].filter(Boolean).join(' ') : 'La papelera está vacía.',
+    show('Papelera', items.length ? [purgeCount ? 'Ocupa ' + formatBytes(purgeBytes) + ' en ' + count(purgeCount, 'archivo', 'archivos') + '.' : '', note, data.emptyReason].filter(Boolean).join(' ') : 'La papelera está vacía.',
       'Vaciar papelera', items.length && data.canEmpty !== false ? () => promptEmpty(revision) : null);
     close.textContent = 'Cerrar';
     for (const item of items) {
-      const row = document.createElement('div'), label = document.createElement('span');
+      const row = document.createElement('div'), label = document.createElement('div');
       label.textContent = item.title;
       const info = document.createElement('small');
-      info.textContent = [dates.format(new Date(item.deletedAt)), item.kind === 'folder' ? item.folders + ' carpetas · ' + item.files + ' archivos' : '', item.purging ? 'Vaciado pendiente' : ''].filter(Boolean).join(' · ');
+      info.textContent = [dates.format(new Date(item.deletedAt)), item.kind === 'folder' ? count(item.folders, 'carpeta', 'carpetas') + ' · ' + count(item.files, 'archivo', 'archivos') : item.contents?.[0]?.sizeBytes ? formatBytes(item.contents[0].sizeBytes) : '', item.purging ? 'Vaciado pendiente' : ''].filter(Boolean).join(' · ');
       label.append(info);
+      if (item.kind === 'folder' && item.contents?.length) {
+        const details = document.createElement('details'), summary = document.createElement('summary'), files = document.createElement('ul');
+        summary.textContent = 'Ver contenido';
+        for (const file of item.contents) {
+          const entry = document.createElement('li');
+          entry.textContent = [file.title, file.kind === 'photo' ? 'fotografía' : '', file.sizeBytes ? formatBytes(file.sizeBytes) : ''].filter(Boolean).join(' · ');
+          files.append(entry);
+        }
+        details.append(summary, files); label.append(details);
+      }
       row.append(label);
       if (!item.purging) {
         const button = document.createElement('button');

@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { deployment, resources } from './cloud/resources.js';
 import { autoclass } from './cloud/autoclass.js';
+import { trash } from './cloud/trash.js';
 import { uninstall } from './cloud/uninstall.js';
 import { sourceRepo } from './cloud/source.js';
 
@@ -30,8 +31,8 @@ function gcloud(args, data) {
 }
 
 async function main() {
-  if (extra.length || !['install','update','uninstall','autoclass'].includes(action) || !/^[a-z0-9-]{1,40}$/.test(values.perfil)) throw new Error('Indica una operación y un perfil válido.');
-  if (action !== 'autoclass' && (values.modo !== undefined || values.bucket !== undefined)) throw new Error('Opciones exclusivas de Autoclass.');
+  if (extra.length || !['install','update','uninstall','autoclass','trash'].includes(action) || !/^[a-z0-9-]{1,40}$/.test(values.perfil)) throw new Error('Indica una operación y un perfil válido.');
+  if ((values.modo !== undefined && !['autoclass','trash'].includes(action)) || (values.bucket !== undefined && action !== 'autoclass')) throw new Error('Opción no admitida en esta operación.');
   const path = join(dir, values.perfil + '.json');
   const original = existsSync(path) ? readFileSync(path,'utf8') : null;
   const saved = original === null ? null : JSON.parse(original);
@@ -100,6 +101,11 @@ async function main() {
       },
       removeProfile() { checkProfile(); unlinkSync(path); }
     });
+  }
+  if (action === 'trash') {
+    if (!saved.installed) throw new Error('Termina primero la instalación con npm run instalar.');
+    return trash(c, { mode: values.modo, plan: values.plan, cloud, json, account,
+      confirm: phrase => input.question('Confirma escribiendo «' + phrase + '»: ') });
   }
   const release = action === 'update' && !values.plan ? repo.newest() : undefined;
   if (release === null) {

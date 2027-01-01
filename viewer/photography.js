@@ -1,3 +1,5 @@
+import { applyMatrix } from './scanner-color.js';
+
 export const MAX_PHOTO_BYTES = 1_000_000;
 
 export function centralCrop(width, height) {
@@ -27,14 +29,36 @@ export function colorFilter({ brightness = 100, contrast = 100, saturation = 100
   return `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
 }
 
+// Equivalente por píxel de colorFilter, con los mismos pasos y límites. Safari no admite filtros al dibujar en un canvas.
+export function applyColors(data, { brightness = 100, contrast = 100, saturation = 100 } = {}) {
+  const b = brightness / 100, c = contrast / 100, s = saturation / 100;
+  if (b !== 1) applyMatrix(data, [[b, 0, 0], [0, b, 0], [0, 0, b]]);
+  if (c !== 1) for (let p = 0; p < data.length; p++) if (p % 4 !== 3) data[p] = (data[p] - 127.5) * c + 127.5;
+  if (s !== 1) {
+    const grey = [.213, .715, .072];
+    applyMatrix(data, [0, 1, 2].map(row => grey.map((weight, column) => weight * (1 - s) + (row === column ? s : 0))));
+  }
+}
+
 // Copia síncrona de lo ya dibujado: los cambios de vista durante toBlob no alteran la foto.
-export function snapshot(source, filter, background) {
+export function snapshot(source, colors, background, matrix) {
   const crop = centralCrop(source.width, source.height), canvas = document.createElement('canvas');
   canvas.width = crop.unit * 4; canvas.height = crop.unit * 3;
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d'), native = 'filter' in context, filter = colorFilter(colors);
+  let image = source, area = crop;
+  if (matrix || (!native && filter !== colorFilter())) {
+    image = document.createElement('canvas'); image.width = canvas.width; image.height = canvas.height;
+    const pixels = image.getContext('2d', { willReadFrequently: true });
+    pixels.drawImage(source, crop.x, crop.y, crop.width, crop.height, 0, 0, image.width, image.height);
+    const data = pixels.getImageData(0, 0, image.width, image.height);
+    if (matrix) applyMatrix(data.data, matrix);
+    if (!native) applyColors(data.data, colors);
+    pixels.putImageData(data, 0, 0);
+    area = { x: 0, y: 0, width: image.width, height: image.height };
+  }
   context.fillStyle = background; context.fillRect(0, 0, canvas.width, canvas.height);
-  context.filter = filter;
-  context.drawImage(source, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+  if (native) context.filter = filter;
+  context.drawImage(image, area.x, area.y, area.width, area.height, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
 

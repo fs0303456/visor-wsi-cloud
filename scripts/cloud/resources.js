@@ -25,6 +25,10 @@ export function validateService(c, service) {
   }
 }
 
+// Permisos de Storage limitados a una ruta del bucket de la instalación.
+export const pathCondition = (c, path, title) => "--condition=expression=resource.name.startsWith('projects/_/buckets/" +
+  c.bucket + "/objects/" + path + "'),title=" + title;
+
 export async function checkEndpoint(url) {
   if (!/^https:\/\/[a-z0-9.-]+\.run\.app$/.test(url)) throw new Error('URL de Cloud Run no válida.');
   const get = path => fetch(url + path, { redirect: 'error', signal: AbortSignal.timeout(12000) });
@@ -90,8 +94,7 @@ export function deployment(c, { cloud, json, check = checkEndpoint, corsFile, sa
     await grant(['iam','service-accounts','add-iam-policy-binding',signer,member(runtime),
       '--role=roles/iam.serviceAccountTokenCreator','--condition=None']);
     const bucketGrant = (email, role, path, title) => grant(['storage','buckets','add-iam-policy-binding',gs,
-      member(email),'--role=roles/storage.' + role,
-      "--condition=expression=resource.name.startsWith('projects/_/buckets/" + bucket + "/objects/" + path + "'),title=" + title]);
+      member(email),'--role=roles/storage.' + role, pathCondition(c, path, title)]);
     await bucketGrant(signer,'objectViewer','slides/uploads/','lectura');
     await bucketGrant(runtime,'objectCreator','slides/uploads/','carga');
     await bucketGrant(runtime,'objectViewer','slides/uploads/','verificacion');
@@ -182,21 +185,48 @@ export function deployment(c, { cloud, json, check = checkEndpoint, corsFile, sa
     return url;
   }
 
-  async function update(source, version) {
+  function activeRevision() {
     const before = describe();
     validateService(c, before);
     const previous = before.status.traffic.find(t => t.percent === 100)?.revisionName;
     if (!previous) throw new Error('Hay tráfico dividido o indeterminado. Revisa las revisiones en Cloud Run.');
     const parts = previous.slice(service.length + 1).match(/^v(\d+)-(\d+)-(\d+)-/);
     if (!parts) throw new Error('No se reconoce la versión activa. Revisa el servicio antes de actualizar.');
-    if (compareVersions(version, parts.slice(1).join('.')) <= 0) {
+    return { before, previous, active: parts.slice(1).join('.') };
+  }
+
+  async function update(source, version) {
+    const { before, previous, active } = activeRevision();
+    if (compareVersions(version, active) <= 0) {
       log('Ya se ejecuta una versión igual o posterior. No se hicieron cambios.');
       return before.status.url;
     }
+    return promote(version, { before, previous }, (suffix, options) => launch(source, version, suffix, options, before));
+  }
+
+  // Cambia la configuración sin recompilar. Conserva la versión en el nombre de la revisión,
+  // porque las actualizaciones siguientes la leen de ahí.
+  async function reconfigure(options) {
+    const { before, previous, active } = activeRevision();
+    // La nueva revisión parte de la última creada, que puede ser una actualización fallida con otro código.
+    if (!before.status.latestCreatedRevisionName?.startsWith(service + '-v' + active.replaceAll('.','-') + '-')) {
+      throw new Error('La última revisión creada es de otra versión. Ejecuta npm run actualizar antes de cambiar la configuración.');
+    }
+    return promote(active, { before, previous }, (suffix, extra) => {
+      cloud(['run','services','update',service,location,'--revision-suffix=' + suffix, ...extra, ...options]);
+      const result = describe();
+      validateService(c, result);
+      if (result.status.latestReadyRevisionName !== service + '-' + suffix) throw new Error('La revisión esperada no está lista.');
+      return result;
+    });
+  }
+
+  // Comprueba la revisión nueva sin tráfico, la activa y vuelve a la anterior si falla.
+  async function promote(version, { before, previous }, create) {
     const suffix = revision(version), tag = 'test-' + suffix.slice(-8), name = service + '-' + suffix;
     const traffic = ['run','services','update-traffic',service,location];
     log('Revisión anterior: ' + previous);
-    const candidate = await launch(source, version, suffix, ['--no-traffic','--tag=' + tag], before);
+    const candidate = await create(suffix, ['--no-traffic','--tag=' + tag]);
     try {
       const probe = candidate.status.traffic.find(t => t.tag === tag && t.revisionName === name);
       if (!probe?.url) throw new Error('No se encontró la URL de prueba.');
@@ -216,7 +246,7 @@ export function deployment(c, { cloud, json, check = checkEndpoint, corsFile, sa
     }
     return before.status.url;
   }
-  return { install, update };
+  return { install, update, activeRevision, reconfigure };
 }
 
 function revision(version) {

@@ -1,6 +1,6 @@
 {
   "name": "visor-wsi-cloud",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,6 +10,7 @@
     "autoclass": "node scripts/cloud.js autoclass",
     "instalar": "node scripts/cloud.js install",
     "actualizar": "node scripts/cloud.js update",
+    "papelera": "node scripts/cloud.js trash",
     "desinstalar": "node scripts/cloud.js uninstall",
     "boton": "node scripts/cloud-button.js",
     "dev": "node --env-file-if-exists=.env server/index.js --dev",

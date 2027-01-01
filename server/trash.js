@@ -20,7 +20,8 @@ export function activeCases(state, cases) {
   });
 }
 
-function purgeFiles(list, cases, base, canDelete) {
+// Cargas que el vaciado borra del almacenamiento. Excluye originales base y archivos que otro caso usa.
+function purgeFiles(list, cases, base) {
   const byId = new Map(cases.map(item => [item.id, item]));
   const originals = new Set(base.map(item => item.id));
   const occupied = new Set(base.map(item => item.slide));
@@ -42,24 +43,33 @@ function purgeFiles(list, cases, base, canDelete) {
       const expected = photo ? 'slides/uploads/photos/' + uuid + '.jpg' : 'slides/uploads/' + uuid + '.svs';
       if (!item.id.startsWith(photo ? 'FOTO-' : 'SVS-') || !/^[a-f0-9-]{36}$/.test(uuid) ||
           item.slide !== expected || !/^\d+$/.test(item.generation)) continue;
-      if (!canDelete) conflict('El borrado definitivo de archivos está desactivado en este servidor.');
-      files.push({ path: expected, generation: String(item.generation) });
+      files.push({ path: expected, generation: String(item.generation), sizeBytes: item.sizeBytes ?? 0 });
     }
   }
   return files;
 }
 
+function requireDelete(files, canDelete) {
+  if (files.length && !canDelete) conflict('El borrado definitivo de archivos está desactivado en este servidor. Para activarlo, ejecuta en Cloud Shell: npm run papelera -- --modo activar');
+}
+
 export function trashSummary(state, generation, cases, base, canDelete) {
-  let emptyReason;
+  let emptyReason, files = [];
+  const byId = new Map(cases.map(item => [item.id, item]));
   if (base && state.trash?.length) {
-    try { purgeFiles(state.trash, cases, base, canDelete); }
+    try { files = purgeFiles(state.trash, cases, base); requireDelete(files, canDelete); }
     catch (error) {
       if (!(error instanceof UploadError)) throw error;
       emptyReason = error.message;
     }
   }
-  return { canEmpty: !emptyReason, emptyReason, revision: String(generation), items: (state.trash ?? []).map(({ id, kind, title, deletedAt, folders, links, purging }) =>
-    ({ id, kind, title, deletedAt, folders: folders.length, files: links.filter(link => link.exclusive).length, purging })) };
+  return { canEmpty: !emptyReason, emptyReason, revision: String(generation),
+    purgeCount: files.length, purgeBytes: files.reduce((total, file) => total + file.sizeBytes, 0), items: (state.trash ?? []).map(({ id, kind, title, deletedAt, folders, links, purging }) =>
+    ({ id, kind, title, deletedAt, folders: folders.length, files: links.filter(link => link.exclusive).length, purging,
+      contents: links.filter(link => link.exclusive).map(link => {
+        const item = byId.get(link.id);
+        return { title: entry(state, link.id).title || item?.title || link.id, kind: item?.kind === 'photo' ? 'photo' : 'slide', sizeBytes: item?.sizeBytes ?? null };
+      }) })) };
 }
 
 export function createTrash({ mutate, objects, requireFolder, uniqueName }) {
@@ -152,7 +162,8 @@ export function createTrash({ mutate, objects, requireFolder, uniqueName }) {
       const batch = await mutate((state, generation) => {
         checkRevision(input, generation);
         const list = state.trash ?? [];
-        const files = purgeFiles(list, cases, base, objects.deleteUpload);
+        const files = purgeFiles(list, cases, base);
+        requireDelete(files, objects.deleteUpload);
         for (const record of list) record.purging = true;
         return { files, ids: list.map(item => item.id) };
       });

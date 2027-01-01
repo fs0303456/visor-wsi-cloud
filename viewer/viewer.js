@@ -3,6 +3,7 @@ import { enableGeoTIFFTileSource } from 'geotiff-tilesource';
 import { MAGNIFICATION_PRESETS, readMagnification, readMicronsPerPixel } from './magnification.js';
 import { createMeasurements } from './measurements.js';
 import { snapshot, colorFilter, centralCrop } from './photography.js';
+import { colorMatrix, isNeutral, readBackground, svgMatrix } from './scanner-color.js';
 import { findLabelImage, isLabelDescription } from './label.js';
 import { inspectTiffChain } from '../server/tiff-check.js';
 import { touch } from './touch.js';
@@ -37,6 +38,7 @@ export function createSlideViewer({ onDraw, onReady, onError, onView, onLoading,
   });
   document.addEventListener('pointerdown', () => element.classList.remove('keyboard-focus'), { capture: true });
   let token = 0, image, first = false, pending, mode = 'fit', failed = false, ready = false;
+  let background, matrix, colors = {};
   let resizeFrame, readyFrame, heldKey, heldTimer, magnification, mpp;
   const measurements = createMeasurements(viewer);
   const isExpanded = () => Boolean(element.closest('.viewer-card:fullscreen, .viewer-card.panel-expanded'));
@@ -260,6 +262,7 @@ export function createSlideViewer({ onDraw, onReady, onError, onView, onLoading,
     mpp = undefined; measurements.reset();
     token++; stopKeys(); cancelAnimationFrame(resizeFrame); cancelAnimationFrame(readyFrame);
     pending?.reject(new DOMException('Apertura cancelada', 'AbortError')); pending = undefined;
+    background = undefined;
     image = undefined; magnification = undefined; first = false; failed = false; ready = false; mode = 'fit';
     element.classList.add('restoring'); viewer.close();
   }
@@ -304,6 +307,8 @@ export function createSlideViewer({ onDraw, onReady, onError, onView, onLoading,
       // Leer solo la descripción de la imagen principal de esta pirámide, no la etiqueta ni los niveles reducidos.
       const primary = source.GeoTIFFImages?.reduce((largest, page) =>
         !largest || page.getWidth() * page.getHeight() > largest.getWidth() * largest.getHeight() ? page : largest, undefined);
+      // Empezar antes del primer dibujo para que el cambio de color se note lo menos posible.
+      background = readBackground(source.GeoTIFFImages).catch(() => undefined);
       const description = primary?.getFileDirectory()?.ImageDescription;
       magnification = readMagnification(description);
       if (primary?.getWidth() === source.width && primary.getHeight() === source.height) {
@@ -314,11 +319,20 @@ export function createSlideViewer({ onDraw, onReady, onError, onView, onLoading,
       return { width: source.width, height: source.height, label: findLabelImage(sources) };
     },
     close, state, restore, zoom, home, rotate, setMagnification,
-    setColors(colors) { viewer.drawer.canvas.style.filter = colorFilter(colors); },
+    // Una medida por lámina; sin fondo claro o si falla la lectura devuelve undefined.
+    measureBackground() { return background; },
+    setColors({ scanner, violet, ...adjustments }) {
+      colors = adjustments;
+      const next = colorMatrix(scanner, violet);
+      matrix = isNeutral(next) ? undefined : next;
+      if (matrix) document.getElementById('scanner-matrix').setAttribute('values', svgMatrix(matrix));
+      viewer.drawer.canvas.style.filter = (matrix ? 'url("#scanner-filter") ' : '') + colorFilter(colors);
+      viewer.navigator.drawer.canvas.style.filter = matrix ? 'url("#scanner-filter")' : '';
+    },
     photograph() {
       if (!image || !first) throw new Error('Abre una lámina antes de fotografiar.');
       const source = viewer.drawer.canvas;
-      const canvas = snapshot(source, source.style.filter || 'none', getComputedStyle(element.parentElement).backgroundColor);
+      const canvas = snapshot(source, colors, getComputedStyle(element.parentElement).backgroundColor, matrix);
       const crop = centralCrop(source.width, source.height);
       measurements.stamp(canvas, (source.width / viewer.viewport.getContainerSize().x) * (canvas.width / crop.width));
       return canvas;

@@ -113,3 +113,25 @@ test('Restaurar la primera de dos carpetas retiradas protege el archivo al vacia
   await empty();
   assert.deepEqual((await snapshot()).cases[1].folderIds, [first.id]);
 });
+
+test('El resumen muestra el contenido y cuenta una sola vez lo que se liberará', async () => {
+  const objects = memoryCatalogObjects(), catalog = createFolderService(objects);
+  const sized = [base, { ...slide, title: 'Original', sizeBytes: 3000 }, { ...photo, title: 'foto.jpg', sizeBytes: 200 }];
+  const snapshot = () => catalog.snapshot(sized, [base]);
+  const remove = async (kind, id) => catalog.trash({ revision: (await snapshot()).trash.revision, kind, id }, sized);
+  const folder = await catalog.create({ name: 'Caso' });
+  await catalog.updateCase(sized[1], { folderIds: [folder.id], title: 'Renombrada' });
+  await catalog.updateCase(sized[2], { addFolderId: folder.id });
+  await remove('folder', folder.id);
+  await remove('case', base.id);
+  let { trash } = await snapshot();
+  assert.equal(trash.purgeCount, 1);
+  assert.equal(trash.purgeBytes, 3000);
+  assert.deepEqual(trash.items.find(item => item.kind === 'folder').contents, [{ title: 'Renombrada', kind: 'slide', sizeBytes: 3000 }]);
+  // Sin permiso de borrado se informa igualmente del espacio ocupado.
+  assert.equal(trash.canEmpty, false);
+  assert.match(trash.emptyReason, /npm run papelera/);
+  await remove('case', photo.id);
+  ({ trash } = await snapshot());
+  assert.deepEqual([trash.purgeCount, trash.purgeBytes], [2, 3200]);
+});

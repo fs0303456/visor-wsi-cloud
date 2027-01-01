@@ -90,7 +90,7 @@ export function setupCatalog({ openCase, openFolder, refresh, onNavigate }) {
     return result;
   }
   async function save(path, body, method) { const result = await request(path, body, method); await refresh(); return result; }
-  const trash = setupTrash({ save, sourceFolder, displayPath, dragStatus });
+  const trash = setupTrash({ save, sourceFolder, displayPath, dragStatus, formatBytes: fileSize });
   function dragStatus(message, error = false) {
     $('catalog-status').textContent = message;
     $('catalog-status').classList.toggle('catalog-status-error', error);

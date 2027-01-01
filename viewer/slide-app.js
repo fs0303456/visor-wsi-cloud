@@ -10,6 +10,7 @@ import './measurements.css';
 import './touch.css';
 import { compareCatalog } from './catalog-order.js';
 import { drawLabel } from './label.js';
+import { SCANNER_VIOLET } from './scanner-color.js';
 import { touch } from './touch.js';
 
 const $ = id => document.getElementById(id);
@@ -24,9 +25,11 @@ const photoName = createPhotoNames();
 let photoBusy = false;
 let viewerQueue = [], queueMode = false, queueLabel = 'Lámina individual';
 const colorKeys = ['brightness', 'contrast', 'saturation'];
+// La corrección del escáner es el color normal del visor. «Ver original» la suspende sin perder los ajustes.
+let scannerBackground, manualViolet, original = false;
 const controls = ['zoom-in', 'zoom-out', 'home', 'fullscreen', 'rotate-left', 'rotate-right', 'rotation-slider', 'rotation-input', 'rotate-fine-left', 'rotate-fine-right', 'reset-rotation', 'save-view', 'return-view', 'map-toggle', ...MAGNIFICATION_PRESETS.map(value => `magnification-${value}`)];
 const formatBytes = value => value < 1024 * 1024 ? `${(value / 1024).toFixed(1)} KiB` : `${(value / 1024 / 1024).toFixed(2)} MiB`;
-controls.push('photo', 'photo-round', 'reset-colors', ...colorKeys.map(key => `color-${key}`));
+controls.push('photo', 'photo-round', 'reset-colors', 'original-color', 'color-violet', ...colorKeys.map(key => `color-${key}`));
 const formatTime = value => value < 1000 ? `${Math.round(value)} ms` : `${(value / 1000).toFixed(2)} s`;
 const setStatus = text => { $('viewer-status').textContent = text; };
 const notice = text => { $('view-notice').textContent = text; $('view-notice').hidden = !text; };
@@ -126,7 +129,7 @@ const viewer = createSlideViewer({
     $('loading').hidden = true; $('empty-state').hidden = true;
     $('drop-zone').classList.add('loaded');
     setStatus('Lámina abierta · completando regiones visibles…');
-    available = true; controls.forEach(id => $(id).disabled = false); updateView(); showToolbar();
+    available = true; controls.forEach(id => $(id).disabled = false); $('color-violet').disabled = isPhoto(); updateView(); showToolbar();
     $('export').disabled = false;
     updateMetrics();
   },
@@ -149,14 +152,34 @@ const viewer = createSlideViewer({
   onPhoto: takePhoto,
 });
 
+const isPhoto = () => selected?.mode === 'gcs' && (lastAccess?.kind ?? selected.kind) === 'photo';
 function updateColors() {
   const colors = Object.fromEntries(colorKeys.map(key => [key, Number($(`color-${key}`).value)]));
-  viewer.setColors(colors);
+  const violet = Number($('color-violet').value);
+  viewer.setColors(original ? {} : { ...colors, violet, scanner: scannerBackground });
+  $('original-color').setAttribute('aria-pressed', String(original));
+  $('violet-value').textContent = `${violet} %`;
   colorKeys.forEach(key => $(`${key}-value`).textContent = `${colors[key]} %`);
 }
-colorKeys.forEach(key => $(`color-${key}`).addEventListener('input', updateColors));
+// Las fotografías guardadas ya llevan el color con que se tomaron.
+function applyBackground(background) {
+  scannerBackground = background;
+  $('color-violet').value = String(isPhoto() ? 0 : manualViolet ?? (background ? SCANNER_VIOLET : 0));
+  $('color-violet').disabled = !available || isPhoto();
+  updateColors();
+}
+async function correctScanner() {
+  if (isPhoto()) return applyBackground();
+  const current = operation, background = await viewer.measureBackground();
+  if (current === operation) applyBackground(background);
+}
+// Mover un control muestra su efecto: se sale de la vista original.
+colorKeys.forEach(key => $(`color-${key}`).addEventListener('input', () => { original = false; updateColors(); }));
+$('color-violet').addEventListener('input', () => { original = false; manualViolet = Number($('color-violet').value); updateColors(); });
+$('original-color').addEventListener('click', () => { original = !original; updateColors(); });
 $('reset-colors').addEventListener('click', () => {
-  colorKeys.forEach(key => $(`color-${key}`).value = '100'); updateColors();
+  original = false; manualViolet = undefined;
+  colorKeys.forEach(key => $(`color-${key}`).value = '100'); applyBackground(scannerBackground);
 });
 $('crosshair-toggle').addEventListener('click', () => {
   $('photo-crosshair').hidden = !$('photo-crosshair').hidden;
@@ -327,6 +350,7 @@ async function openSelected({ renew = false } = {}) {
       // Migración gradual al abrir un caso existente.
       fetch('/api/cases/' + encodeURIComponent(item.id) + '/thumbnail', { method: 'POST' }).catch(() => {});
     }
+    correctScanner();
     session.dimensions = `${dimensions.width}×${dimensions.height}`;
     if (dimensions.label && !sharedView) drawLabel(dimensions.label, $('slide-label-image'), () => current === operation).then(() => {
       if (current === operation) $('slide-label').hidden = false;

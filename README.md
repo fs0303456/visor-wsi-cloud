@@ -1,4 +1,4 @@
-# Visor WSI · 0.6.5
+# Visor WSI · 0.6.6
 
 Explora láminas digitales SVS en el navegador con zoom, rotación, escala y regla micrométrica cuando hay calibración. Organiza las láminas y las fotografías en carpetas y comparte una carpeta mediante un enlace revocable.
 
@@ -25,7 +25,9 @@ Revisa el destino, confirma el proyecto y guarda la contraseña inicial. Al fina
 - Crea una carpeta y arrastra una lámina SVS para subirla. Abre la lámina para comprobar la navegación y la escala.
 - Desde **Usuarios**, la cuenta inicial puede conceder lectura o edición de **todo el catálogo**. Para limitar el acceso a una carpeta, usa **Compartir**.
 - Quien tenga el enlace podrá consultar la carpeta. Los nombres se muestran por defecto, también en nuevas cargas. Si contienen datos personales, desmarca **Mostrar nombres de las láminas** antes de crear el enlace. Revisa también las imágenes y los nombres de las carpetas.
-- La papelera permite restaurar elementos. El borrado definitivo de archivos está desactivado en la instalación estándar.
+- Las láminas se abren con el color corregido: fondo blanco neutro y menos violeta. En **⋯ → Color**, **Ver original** muestra el color del escáner y **Menos violeta** ajusta la corrección. El archivo no cambia. Las fotografías guardan el color que se ve en pantalla.
+- En tabletas y teléfonos los botones son más grandes, un botón redondo toma la fotografía y la imagen se gira con dos dedos.
+- La papelera, en **⋯ → Papelera**, muestra el contenido y el espacio que ocupa, y permite restaurar. El vaciado definitivo es exclusivo de la cuenta inicial y viene desactivado. [Cómo activarlo](docs/ALMACENAMIENTO.md#vaciar-la-papelera).
 
 ## Mantener el servidor
 
@@ -34,6 +36,7 @@ Usa la misma cuenta de Cloud Shell y un clon del mismo repositorio. Conserva una
 | Operación | Comando |
 | --- | --- |
 | Instalar la última versión estable conservando el almacenamiento y las cuentas | `npm run actualizar` |
+| Consultar, activar o desactivar el vaciado de la papelera | `npm run papelera` |
 | Consultar los recursos que se retirarían sin borrarlos | `npm run desinstalar -- --plan` |
 | Desinstalar tras revisar el plan y confirmar | `npm run desinstalar` |
 

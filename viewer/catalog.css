@@ -110,6 +110,10 @@
 #trash-list>div{display:flex;gap:14px;align-items:center;justify-content:space-between;border-bottom:1px solid light-dark(#dce3ed,#30363e);padding:12px 0;font-size:14px}
 #trash-list small{display:block;margin-top:5px;opacity:.8}
 #trash-list button{flex-shrink:0}
+#trash-list>div>div{min-width:0}
+#trash-list details{margin-top:6px;font-size:13px}
+#trash-list summary{cursor:pointer;padding:4px 0}
+#trash-list ul{margin:4px 0 0;padding-left:20px;line-height:1.6}
 #trash-dialog #trash-apply,#trash-error{color:light-dark(#a53f34,#ffb2a6)}
 #trash-confirm input{display:block;padding:10px;margin-top:6px;width:100%;border-radius:8px;border:1px solid light-dark(#dce3ed,#30363e);font:inherit}
 #catalog-dialog h2{font-size:21px;font-weight:550;overflow-wrap:anywhere}
