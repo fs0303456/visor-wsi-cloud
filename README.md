@@ -1,4 +1,4 @@
-# Visor WSI · 0.6.6
+# Visor WSI · 0.6.7
 
 Explora láminas digitales SVS en el navegador con zoom, rotación, escala y regla micrométrica cuando hay calibración. Organiza las láminas y las fotografías en carpetas y comparte una carpeta mediante un enlace revocable.
 
@@ -24,10 +24,13 @@ Revisa el destino, confirma el proyecto y guarda la contraseña inicial. Al fina
 
 - Crea una carpeta y arrastra una lámina SVS para subirla. Abre la lámina para comprobar la navegación y la escala.
 - Desde **Usuarios**, la cuenta inicial puede conceder lectura o edición de **todo el catálogo**. Para limitar el acceso a una carpeta, usa **Compartir**.
+- Tras 10 intentos fallidos en 15 minutos se pausa el acceso a esa cuenta, incluso desde otra IP. Cada intento caduca a los 15 minutos. Los rechazos durante la pausa no la prolongan. Un acceso correcto reinicia el contador. Las sesiones abiertas siguen activas. Usa contraseñas largas y únicas.
 - Quien tenga el enlace podrá consultar la carpeta. Los nombres se muestran por defecto, también en nuevas cargas. Si contienen datos personales, desmarca **Mostrar nombres de las láminas** antes de crear el enlace. Revisa también las imágenes y los nombres de las carpetas.
-- Las láminas se abren con el color corregido: fondo blanco neutro y menos violeta. En **⋯ → Color**, **Ver original** muestra el color del escáner y **Menos violeta** ajusta la corrección. El archivo no cambia. Las fotografías guardan el color que se ve en pantalla.
-- En tabletas y teléfonos los botones son más grandes, un botón redondo toma la fotografía y la imagen se gira con dos dedos.
+- El visor corrige el fondo y reduce el violeta si detecta suficiente vidrio claro. En láminas grandes toma muestras de varias zonas. En **⋯ → Color**, **Ver original** muestra el color del escáner y **Menos violeta** ajusta la corrección. El archivo no cambia. Las fotografías guardan el color que se ve en pantalla.
+- En tabletas y teléfonos los botones son más grandes, un botón redondo toma la fotografía y la imagen se gira con dos dedos. El mapa y la etiqueta del escáner solo aparecen en el visor de escritorio.
 - La papelera, en **⋯ → Papelera**, muestra el contenido y el espacio que ocupa, y permite restaurar. El vaciado definitivo es exclusivo de la cuenta inicial y viene desactivado. [Cómo activarlo](docs/ALMACENAMIENTO.md#vaciar-la-papelera).
+
+En Cloud Run con cargas habilitadas, las instancias comparten los contadores en el bucket privado bajo `metadata/portal/login-attempts/`. El acceso requiere permisos de lectura y escritura en esa ruta y genera operaciones de Storage. Los contadores usan identificadores opacos. Sin almacenamiento de cargas configurado, el límite funciona por proceso.
 
 ## Mantener el servidor
 

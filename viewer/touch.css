@@ -11,7 +11,6 @@
 }
 /* Tabletas */
 @media (pointer:coarse) and (min-width:700px) and (min-height:500px){
-  .slide-page .viewer-stage:has(#map-shell:not([hidden])) .photo-round{bottom:calc(clamp(140px,25vh,250px) + 28px)}
   .slide-page .viewer-header{padding:12px 16px;gap:14px}
   .slide-page .viewer-toolbar{gap:12px}
   .slide-page .slide-heading h2{font-size:17px}
@@ -40,11 +39,9 @@
   .slide-page .viewer-tools output{width:56px}
   .slide-page .viewer-tools input[type=range]{height:48px}
   .slide-page #rotation-input{width:92px;min-height:48px;font-size:16px}
-  .slide-page .map-shell>span{font-size:12px}
   .slide-page .view-notice,.slide-page #ruler-message{font-size:16px}
   .slide-page :is(#scale,#ruler-distance){font-size:16px}
   .slide-page #ruler-close{width:48px;height:48px}
-  .slide-page .slide-label{width:220px}
   .slide-page .local-picker{font-size:15px}
   .slide-page .local-picker label{min-height:48px;padding:8px 18px}
 }
@@ -58,7 +55,6 @@
 /* Teléfonos */
 @media (pointer:coarse) and (max-width:699.98px),(pointer:coarse) and (max-height:499.98px){
   .slide-page .viewer-stage.loaded .photo-round{right:14px;bottom:14px;width:66px;height:66px}
-  .slide-page .map-shell,.slide-page .viewer-card:is(:fullscreen,.panel-expanded) .map-shell{right:14px;bottom:94px}
   .slide-page .slide-heading h2{font-size:15px}
   .slide-page .viewer-card :is(button,.button){touch-action:manipulation}
   .slide-page .viewer-card :is(.stage-controls,.viewer-end-controls) button{width:42px;min-width:42px;height:42px;min-height:42px;font-size:20px}

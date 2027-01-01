@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { readFile } from 'node:fs/promises';
+import { createLoginAttempts } from './login-attempts.js';
 
 const scrypt = promisify(scryptCallback);
 const sessionSeconds = 8 * 60 * 60;
@@ -97,7 +98,8 @@ export function clientKey(req, trustedProxyHops = 0) {
 }
 
 // resolveShare(key) devuelve la carpeta de un enlace compartido vigente, o null si no existe o fue revocado.
-export function createWebAuth(config, { secure = true, now = Date.now, trustedProxyHops = 0, resolveShare, users } = {}) {
+export function createWebAuth(config, { secure = true, now = Date.now, trustedProxyHops = 0, resolveShare, users, loginObjects } = {}) {
+  const reserve = config && createLoginAttempts({ objects: loginObjects, secret: config.sessionKey, now, limits: loginLimits });
   const cookieName = secure ? '__Host-wsi-session' : 'wsi-session';
   const shareCookieName = secure ? '__Host-wsi-share' : 'wsi-share';
   const shares = new Map();
@@ -133,6 +135,12 @@ export function createWebAuth(config, { secure = true, now = Date.now, trustedPr
     res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(value));
   };
+  function pause(res, seconds) {
+    res.setHeader('Retry-After', String(seconds));
+    const wait = seconds < 60 ? seconds + (seconds === 1 ? ' segundo' : ' segundos')
+      : Math.ceil(seconds / 60) + (seconds === 60 ? ' minuto' : ' minutos');
+    return send(res, 429, { error: 'Demasiados intentos. Vuelve a intentarlo en ' + wait + '.' });
+  }
   const cookie = (value, maxAge, name = cookieName) => `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
   const redirect = (res, location) => { res.writeHead(303, { Location: location, 'Cache-Control': 'no-store' }); res.end(); };
   return async function auth(req, res, next) {
@@ -186,7 +194,8 @@ export function createWebAuth(config, { secure = true, now = Date.now, trustedPr
       }
       const client = clientKey(req, trustedProxyHops);
       if (failureCount(client) >= loginLimits.failures) {
-        res.setHeader('Retry-After', String(Math.ceil(loginLimits.windowMs / 1000))); return send(res, 429, { error: 'Demasiados intentos. Espera unos minutos antes de volver a intentar.' });
+        const remaining = failures.get(client).windowStart + loginLimits.windowMs - now();
+        return pause(res, Math.max(1, Math.ceil(remaining / 1000)));
       }
       // Tope global de verificaciones simultáneas: protege la CPU (scrypt) y solo demora unos instantes.
       if (inFlight >= loginLimits.concurrent) {
@@ -196,13 +205,23 @@ export function createWebAuth(config, { secure = true, now = Date.now, trustedPr
       try {
         const { username, password } = await readCredentials(req);
         const initial = username === config.username;
-        const account = initial ? config : await users?.activeByName(username);
+        let account, attempt;
+        try {
+          account = initial ? config : await users?.activeByName(username);
+          attempt = await reserve(username, Boolean(account));
+        } catch {
+          res.setHeader('Retry-After', '5');
+          return send(res, 503, { error: 'No se pudo comprobar el acceso. Inténtalo de nuevo en unos segundos.' });
+        }
+        if (attempt.retryAfter) return pause(res, attempt.retryAfter);
         // También se ejecuta scrypt para nombres desconocidos y cuentas suspendidas.
         const credentials = account ?? config;
         const hash = await scrypt(password, credentials.salt, 32);
         const validPassword = equal(hash, Buffer.from(credentials.hash, 'hex'));
         const validUser = Boolean(account);
         if (!(validUser && validPassword)) { recordFailure(client); return send(res, 401, { error: 'Usuario o contraseña incorrectos.' }); }
+        // El intento ya quedó reservado. Si falla la limpieza, expirará por sí solo.
+        await attempt.clear().catch(() => {});
         failures.delete(client);
         res.setHeader('Set-Cookie', cookie(makeSession(config, now(), initial ? undefined : account.sessionId), sessionSeconds));
         return send(res, 200, { ok: true });

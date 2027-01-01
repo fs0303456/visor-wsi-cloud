@@ -11,7 +11,7 @@ import './touch.css';
 import { compareCatalog } from './catalog-order.js';
 import { drawLabel } from './label.js';
 import { SCANNER_VIOLET } from './scanner-color.js';
-import { touch } from './touch.js';
+import { compactSlide } from './touch.js';
 
 const $ = id => document.getElementById(id);
 const parameters = new URLSearchParams(location.search);
@@ -352,7 +352,7 @@ async function openSelected({ renew = false } = {}) {
     }
     correctScanner();
     session.dimensions = `${dimensions.width}×${dimensions.height}`;
-    if (dimensions.label && !sharedView) drawLabel(dimensions.label, $('slide-label-image'), () => current === operation).then(() => {
+    if (!compactSlide && dimensions.label && !sharedView) drawLabel(dimensions.label, $('slide-label-image'), () => current === operation).then(() => {
       if (current === operation) $('slide-label').hidden = false;
     }).catch(() => {});
     if (lastAccess?.expiresAt) {
@@ -421,8 +421,8 @@ $('map-toggle').addEventListener('click', () => {
   $('map-shell').hidden = !$('map-shell').hidden;
   $('map-toggle').setAttribute('aria-pressed', String(!$('map-shell').hidden));
 });
-// En tabletas y teléfonos el mapa empieza oculto. Sigue disponible en Más herramientas → Vista.
-$('map-shell').hidden = matchMedia('(max-width: 760px)').matches || touch.matches;
+$('map-toggle').hidden = compactSlide;
+$('map-shell').hidden = compactSlide || matchMedia('(max-width: 760px)').matches;
 $('map-toggle').setAttribute('aria-pressed', String(!$('map-shell').hidden));
 function updateFullscreen() {
   const expanded = document.fullscreenElement === $('viewer-panel') || $('viewer-panel').classList.contains('panel-expanded');

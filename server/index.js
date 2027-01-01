@@ -29,7 +29,7 @@ const catalog = objects ? createFolderService(objects) : process.env.K_SERVICE ?
   createFolderService(createLocalCatalogObjects(fileURLToPath(new URL('../data/catalog.local.json', import.meta.url))));
 const userObjects = objects ?? (!process.env.K_SERVICE && createLocalCatalogObjects(fileURLToPath(new URL('../data/users.local.json', import.meta.url))));
 const users = webConfig && userObjects ? createUserService(userObjects, webConfig.username) : undefined;
-const authenticate = createWebAuth(webConfig, { users, secure: Boolean(process.env.K_SERVICE), trustedProxyHops, resolveShare: catalog ? key => catalog.resolveShare(key) : undefined });
+const authenticate = createWebAuth(webConfig, { users, loginObjects: objects, secure: Boolean(process.env.K_SERVICE), trustedProxyHops, resolveShare: catalog ? key => catalog.resolveShare(key) : undefined });
 const uploads = objects ? createUploadService(objects, { assertFolder: id => catalog.assertFolder(id) }) : undefined;
 const signObject = createSigner(config);
 const thumbnails = objects ? createThumbnails(objects, signObject) : undefined;

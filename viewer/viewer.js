@@ -6,7 +6,7 @@ import { snapshot, colorFilter, centralCrop } from './photography.js';
 import { colorMatrix, isNeutral, readBackground, svgMatrix } from './scanner-color.js';
 import { findLabelImage, isLabelDescription } from './label.js';
 import { inspectTiffChain } from '../server/tiff-check.js';
-import { touch } from './touch.js';
+import { touch, compactSlide } from './touch.js';
 
 enableGeoTIFFTileSource(OpenSeadragon);
 
@@ -16,7 +16,7 @@ export function createSlideViewer({ onDraw, onReady, onError, onView, onLoading,
   const element = document.getElementById('wsi-viewer');
   const viewer = OpenSeadragon({
     element, drawer: 'canvas', showNavigationControl: false, keyboardNavEnabled: false,
-    showNavigator: true, navigatorId: 'slide-map', navigatorAutoFade: false, navigatorRotate: true,
+    showNavigator: !compactSlide, navigatorId: 'slide-map', navigatorAutoFade: false, navigatorRotate: true,
     autoResize: false, visibilityRatio: .6, constrainDuringPan: true, maxZoomPixelRatio: 3,
     animationTime: matchMedia('(prefers-reduced-motion: reduce)').matches ? .01 : .22,
     gestureSettingsMouse: { clickToZoom: false, dblClickToZoom: true, pinchRotate: false },
@@ -293,9 +293,9 @@ export function createSlideViewer({ onDraw, onReady, onError, onView, onLoading,
         // Usarla como nivel del mapa fija cientos de tiras en la caché y
         // desplaza las teselas visibles. La etiqueta sigue disponible aparte.
         imagesFilter(page, index, pages) {
+          if (isLabelDescription(page.getFileDirectory().ImageDescription)) return !compactSlide;
           return page.isTiled || !pages[0].isTiled ||
-            !pages.slice(1).some(other => other.isTiled) ||
-            isLabelDescription(page.getFileDirectory().ImageDescription);
+            !pages.slice(1).some(other => other.isTiled);
         },
         logLatency: false,
         GeoTIFFOptions: { allowFullFile: false, blockSize: 65536, cacheSize: 100, maxRanges: 1 },
@@ -327,7 +327,7 @@ export function createSlideViewer({ onDraw, onReady, onError, onView, onLoading,
       matrix = isNeutral(next) ? undefined : next;
       if (matrix) document.getElementById('scanner-matrix').setAttribute('values', svgMatrix(matrix));
       viewer.drawer.canvas.style.filter = (matrix ? 'url("#scanner-filter") ' : '') + colorFilter(colors);
-      viewer.navigator.drawer.canvas.style.filter = matrix ? 'url("#scanner-filter")' : '';
+      if (viewer.navigator) viewer.navigator.drawer.canvas.style.filter = matrix ? 'url("#scanner-filter")' : '';
     },
     photograph() {
       if (!image || !first) throw new Error('Abre una lámina antes de fotografiar.');

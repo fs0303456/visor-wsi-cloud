@@ -33,7 +33,7 @@ test.describe('Tableta', () => {
     await gesture(page, { degrees: 40 }); await gesture(page, { degrees: 8, from: 160, to: 110 });
     const kept = await angle(page); expect(kept).toBeGreaterThan(110); expect(kept).toBeLessThan(125);
   });
-  test('El botón redondo fotografía y el mapa empieza oculto, pero se puede mostrar', async ({ page }) => {
+  test('El botón redondo fotografía sin mapa ni etiqueta', async ({ page }) => {
     await open(page);
     await expect(page.locator('#map-shell')).toBeHidden(); await expect(page.locator('#photo')).toBeHidden();
     const round = page.locator('#photo-round'); await expect(round).toBeVisible();
@@ -41,9 +41,10 @@ test.describe('Tableta', () => {
     const bytes = await readFile(await file.path());
     expect(file.suggestedFilename()).toMatch(/_4x3\.jpg$/); expect([bytes[0], bytes[1]]).toEqual([255, 216]);
     await expect(round).toBeEnabled();
-    await page.locator('#tools-toggle').tap(); await page.locator('#map-toggle').tap(); await page.locator('#tools-toggle').tap();
-    const a = await page.locator('#map-shell').boundingBox(), b = await round.boundingBox();
-    expect(b.y + b.height).toBeLessThanOrEqual(a.y);
+    await page.locator('#tools-toggle').tap();
+    await expect(page.locator('#map-toggle')).toBeHidden();
+    await expect(page.locator('#slide-map canvas')).toHaveCount(0);
+    await expect(page.locator('#slide-label')).toBeHidden();
   });
 });
 test('En el PC se mantienen el mapa y el botón Foto de la barra', async ({ page }) => {
@@ -64,6 +65,8 @@ for (const [name, viewport, center] of [
     await expect(page.locator('#photo')).toBeHidden(); await expect(page.locator('#map-shell')).toBeHidden();
     const waiting = page.waitForEvent('download'); await page.locator('#photo-round').tap();
     expect((await waiting).suggestedFilename()).toMatch(/_4x3\.jpg$/);
+    await expect(page.locator('#slide-map canvas')).toHaveCount(0);
+    await expect(page.locator('#slide-label')).toBeHidden();
     const bar = await page.locator('.viewer-header').boundingBox();
     expect(bar.height).toBeLessThan(viewport.height * .27); expect(bar.width).toBeLessThanOrEqual(viewport.width);
   });

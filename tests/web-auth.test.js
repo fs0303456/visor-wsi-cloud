@@ -81,6 +81,60 @@ function loginRequest(auth, { ip, password, username = credentials.username, typ
   const res = { status: 0, headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, writeHead(s) { this.status = s; }, end() {} };
   return auth(req, res, () => {}).then(() => res);
 }
+function sharedCounters() {
+  const records = new Map();
+  return {
+    records,
+    async readJson(path) { return structuredClone(records.get(path) ?? { data: null, generation: 0 }); },
+    async writeJson(path, data, generation) {
+      if ((records.get(path)?.generation ?? 0) !== generation) throw Object.assign(new Error('conflict'), { code: 412 });
+      records.set(path, { data: structuredClone(data), generation: generation + 1 });
+    },
+  };
+}
+
+test('400 solicitudes desde IP distintas comparten el límite de cuenta entre instancias', async () => {
+  let clock = 10000;
+  const loginObjects = sharedCounters();
+  const options = { loginObjects, now: () => clock, trustedProxyHops: 1 };
+  const instances = Array.from({length: 3}, () => createWebAuth(config, options));
+  for (let i = 0; i < 400; i++) {
+    const result = await loginRequest(instances[i % 3], {
+      ip: '10.0.0.1', forwarded: '2001:db8::' + i, password: 'mal',
+      username: i % 2 ? '  ' + credentials.username.toUpperCase() + ' ' : credentials.username,
+    });
+    assert.equal(result.status, i < loginLimits.failures ? 401 : 429);
+  }
+  assert.equal(loginObjects.records.size, 1);
+  assert.equal([...loginObjects.records.values()][0].generation, loginLimits.failures);
+  const restarted = createWebAuth(config, options);
+  clock += loginLimits.windowMs - 1000;
+  const correct = { ip: '192.0.2.55', password: credentials.password };
+  const blocked = await loginRequest(restarted, correct);
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers['retry-after'], '1');
+  clock += 1000;
+  assert.equal((await loginRequest(restarted, correct)).status, 200);
+});
+test('Una cuenta secundaria bloqueada no bloquea al administrador. Los conflictos no pierden intentos', async () => {
+  const loginObjects = sharedCounters();
+  const users = { activeByName: async name => name === 'lector' ? { ...config, sessionId:'ab'.repeat(16) } : null };
+  const instance = () => createWebAuth(config, { users, loginObjects });
+  const wrong = i => loginRequest(instance(), { username: 'lector', ip: '192.0.2.' + i, password: 'mal' });
+  for (let i=0; i<loginLimits.failures-1; i++) assert.equal((await wrong(i)).status, 401);
+  const last = await Promise.all([wrong(20), wrong(21), wrong(22)]);
+  assert.deepEqual(last.map(r => r.status).sort(), [401,429,429]);
+  assert.equal((await loginRequest(instance(), { ip:'192.0.2.22', password:credentials.password })).status, 200);
+  assert.equal((await loginRequest(instance(), { username:'lector', ip:'192.0.2.23', password:credentials.password })).status, 429);
+  assert.equal((await loginRequest(instance(), { username:'otro', ip:'192.0.2.24', password:'mal' })).status, 401);
+  assert.equal(loginObjects.records.size, 2);
+});
+test('Un fallo del contador compartido impide abrir una sesión sin verificar el límite', async () => {
+  const auth = createWebAuth(config, { loginObjects: { async readJson(){ throw Error('offline'); } } });
+  const response = await loginRequest(auth, { ip: '192.0.2.9', password: credentials.password });
+  assert.equal(response.status, 503);
+  assert.equal(response.headers['set-cookie'], undefined);
+});
 test('Los fallos de un cliente no bloquean el acceso de otros clientes', async () => {
   let clock = 1_000_000;
   const auth = createWebAuth(config, { now: () => clock });
